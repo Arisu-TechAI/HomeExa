@@ -1,11 +1,37 @@
-<div align="center">
+# HomeExa — Smart Solutions for Every Home
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Platform marketplace digital berbasis web (Mobile-First & Desktop Responsive) yang menghubungkan pelanggan dengan penyedia jasa rumah tangga terverifikasi, dilengkapi sistem pemesanan lengkap, manajemen penyedia jasa, konsol verifikasi admin, serta konsultan layanan AI berbasis Gemini (`@google/genai`).
 
-  <h1>Built with AI Studio</h2>
+## Arsitektur & File Utama
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- `appConfig.js`: Konfigurasi whitelabel terpusat (brand, tema, kontak, kategori, katalog layanan, galeri, FAQ, testimoni) yang dibaca oleh Frontend & Backend.
+- `server.ts`: Express.js API server, integrasi `@google/genai` (`/api/recommendation`), autentikasi berbasis sesi server-side, dan static/Vite middleware.
+- `app.js`: Entry point produksi untuk cPanel Node.js Selector (mendeteksi `process.env.PORT` secara dinamis dan menyajikan `dist/` dengan SPA fallback).
+- `src/`: Aplikasi React + Tailwind CSS (Plus Jakarta Sans) dengan alur lengkap Customer, Provider, dan Admin sesuai flowchart.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Pengujian Lokal
 
-</div>
+1. Salin `.env.example` menjadi `.env` dan isi `GEMINI_API_KEY` (opsional: `ADMIN_PASSCODE`).
+2. Pasang dependensi dan jalankan mode pengembangan:
+   ```bash
+   npm install
+   npm run dev
+   ```
+3. Jalankan pengujian logika bisnis dan verifikasi build produksi:
+   ```bash
+   npx tsx --test src/utils/marketplaceRules.test.ts
+   npm run lint
+   npm run build
+   ```
+
+## Panduan Deployment cPanel (Satelitweb / Node.js Selector)
+
+1. Jalankan `npm run build` untuk menghasilkan folder `dist/` dan bundle `server.js`.
+2. Unggah seluruh proyek (kecuali `node_modules`) ke direktori aplikasi di cPanel File Manager, atau tarik melalui Git Version Control.
+3. Buka menu **Setup Node.js App** di cPanel:
+   - **Node.js version**: pilih versi 20.x atau lebih baru.
+   - **Application mode**: `Production`.
+   - **Application startup file**: `app.js`.
+   - **Environment Variables**: tambahkan `GEMINI_API_KEY`, `ADMIN_PASSCODE`, dan `NODE_ENV=production`.
+4. Klik **Run NPM Install** pada cPanel Node.js Selector, lalu klik **Restart**.
+5. Seluruh rute SPA React akan otomatis ditangani oleh catch-all handler menuju `dist/index.html` sehingga halaman tidak mengalami 404 saat di-refresh.

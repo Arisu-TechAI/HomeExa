@@ -1,0 +1,576 @@
+import {
+  BarChart3,
+  CheckCircle2,
+  ClipboardList,
+  FileCheck2,
+  FolderKanban,
+  Layers,
+  ShieldCheck,
+  Users,
+  XCircle,
+} from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import type {
+  AdminReportSummary,
+  BookingOrder,
+  MarketplaceService,
+  ProviderProfile,
+  PublicUser,
+  ServiceCategory,
+} from "../types/marketplace";
+import { apiRequest } from "../utils/apiClient";
+import { formatIDR, getOrderStatusLabel } from "../utils/marketplaceRules";
+
+interface AdminOverviewPayload {
+  customers: PublicUser[];
+  providers: ProviderProfile[];
+  categories: ServiceCategory[];
+  services: MarketplaceService[];
+  orders: BookingOrder[];
+  report: AdminReportSummary;
+}
+
+interface AdminWorkspaceProps {
+  authToken: string;
+  onMarketplaceMutated: () => Promise<void>;
+}
+
+export function AdminWorkspace({ authToken, onMarketplaceMutated }: AdminWorkspaceProps) {
+  const [data, setData] = useState<AdminOverviewPayload | null>(null);
+  const [menu, setMenu] = useState<
+    "provider" | "customer" | "layanan" | "pesanan" | "laporan"
+  >("provider");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const [rejectReasonByProv, setRejectReasonByProv] = useState<Record<string, string>>({});
+  const [inspectedProvider, setInspectedProvider] = useState<ProviderProfile | null>(null);
+
+  // Add category form
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatSummary, setNewCatSummary] = useState("");
+
+  const loadOverview = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const payload = await apiRequest<AdminOverviewPayload>("/api/admin/overview", {
+        token: authToken,
+      });
+      setData(payload);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memuat data Admin.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadOverview();
+  }, [authToken]);
+
+  const handleVerifyProvider = async (
+    providerId: string,
+    decision: "approved" | "rejected",
+  ) => {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      await apiRequest(`/api/admin/providers/${providerId}/verify`, {
+        method: "PATCH",
+        token: authToken,
+        body: {
+          decision,
+          rejectionReason: rejectReasonByProv[providerId],
+        },
+      });
+      setStatusMsg(
+        decision === "approved"
+          ? "Akun Penyedia Jasa disetujui dan diaktifkan."
+          : "Penolakan dan alasan revisi telah dikirim ke Penyedia Jasa.",
+      );
+      setInspectedProvider(null);
+      await loadOverview();
+      await onMarketplaceMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memproses verifikasi.");
+    }
+  };
+
+  const handleToggleCustomer = async (customer: PublicUser) => {
+    const next = customer.customerStatus === "suspended" ? "active" : "suspended";
+    try {
+      await apiRequest(`/api/admin/customers/${customer.id}`, {
+        method: "PATCH",
+        token: authToken,
+        body: { customerStatus: next },
+      });
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengubah status customer.");
+    }
+  };
+
+  const handleCreateCategory = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      await apiRequest("/api/admin/categories", {
+        method: "POST",
+        token: authToken,
+        body: { name: newCatName, summary: newCatSummary },
+      });
+      setNewCatName("");
+      setNewCatSummary("");
+      await loadOverview();
+      await onMarketplaceMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal membuat kategori.");
+    }
+  };
+
+  const handleToggleCategory = async (cat: ServiceCategory) => {
+    try {
+      await apiRequest(`/api/admin/categories/${cat.id}`, {
+        method: "PATCH",
+        token: authToken,
+        body: { active: !cat.active },
+      });
+      await loadOverview();
+      await onMarketplaceMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memperbarui kategori.");
+    }
+  };
+
+  if (loading && !data) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-12 text-center text-sm text-slate-500">
+        Memuat Konsol Admin HomeExa...
+      </div>
+    );
+  }
+
+  if (!data) return null;
+
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <h2 className="inline-flex items-center gap-2 text-2xl font-bold text-slate-950">
+            <ShieldCheck className="h-6 w-6 text-[#0099D6]" />
+            Konsol Admin HomeExa
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Kelola Customer, Kategori Layanan, Pesanan, Laporan, dan Verifikasi Penyedia Jasa.
+          </p>
+        </div>
+
+        {/* Flowchart 5: 5 Menu Kelola */}
+        <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setMenu("provider")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              menu === "provider" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+            }`}
+          >
+            <FileCheck2 className="h-3.5 w-3.5" />
+            Verifikasi Provider ({data.report.pendingProviders})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenu("customer")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              menu === "customer" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            Customer
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenu("layanan")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              menu === "layanan" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            Layanan
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenu("pesanan")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              menu === "pesanan" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+            }`}
+          >
+            <ClipboardList className="h-3.5 w-3.5" />
+            Pesanan
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenu("laporan")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              menu === "laporan" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+            }`}
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            Laporan
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
+          {error}
+        </div>
+      )}
+      {statusMsg && (
+        <div role="status" className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
+          {statusMsg}
+        </div>
+      )}
+
+      {/* Menu 1: Verifikasi Provider (Flowchart 5 branch V) */}
+      {menu === "provider" && (
+        <div className="mt-6 space-y-4">
+          {data.providers.map((prov) => (
+            <div
+              key={prov.id}
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <span className="font-bold text-slate-900">{prov.displayName}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{prov.serviceArea}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">{prov.experienceYears} Thn Pengalaman</span>
+                  </div>
+                  <p className="mt-1 text-sm font-semibold text-slate-800">{prov.specialty}</p>
+                  <p className="mt-0.5 text-xs text-slate-600">{prov.bio}</p>
+                  <p className="mt-2 text-xs font-medium text-slate-700">
+                    Dokumen: <span className="font-mono">{prov.documentName}</span> · Tarif{" "}
+                    <span className="tabular-nums">{formatIDR(prov.hourlyRate)}/jam</span>
+                  </p>
+                  {prov.rejectionReason && (
+                    <p className="mt-1 text-xs font-medium text-red-700">
+                      Alasan Penolakan: {prov.rejectionReason}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-xs font-bold ${
+                      prov.verificationStatus === "approved"
+                        ? "text-emerald-700"
+                        : prov.verificationStatus === "rejected"
+                          ? "text-red-700"
+                          : "text-amber-700"
+                    }`}
+                  >
+                    {prov.verificationStatus === "approved"
+                      ? "Terverifikasi Aktif"
+                      : prov.verificationStatus === "rejected"
+                        ? "Ditolak / Revisi"
+                        : "Menunggu Verifikasi"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setInspectedProvider(prov)}
+                    className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-800 hover:border-[#00B4F0]"
+                  >
+                    Periksa Dokumen
+                  </button>
+                </div>
+              </div>
+
+              {prov.verificationStatus === "pending_verification" && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+                  <input
+                    type="text"
+                    value={rejectReasonByProv[prov.id] ?? ""}
+                    onChange={(e) =>
+                      setRejectReasonByProv((prev) => ({
+                        ...prev,
+                        [prov.id]: e.target.value,
+                      }))
+                    }
+                    placeholder="Isi alasan penolakan / permintaan revisi jika data tidak sesuai..."
+                    className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleVerifyProvider(prov.id, "rejected")}
+                    className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Tolak / Minta Revisi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleVerifyProvider(prov.id, "approved")}
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#00B4F0] px-4 py-2 text-xs font-bold text-slate-950 hover:bg-[#38C9FF]"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Setujui & Aktifkan Akun
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Menu 2: Customer -> Kelola Data */}
+      {menu === "customer" && (
+        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-100 bg-slate-50 text-xs font-bold text-slate-600">
+              <tr>
+                <th className="px-4 py-3">Nama Customer</th>
+                <th className="px-4 py-3">Kontak</th>
+                <th className="px-4 py-3">Alamat</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {data.customers.map((cust) => (
+                <tr key={cust.id} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-3 font-bold text-slate-900">{cust.name}</td>
+                  <td className="px-4 py-3 text-slate-600">
+                    {cust.email} · {cust.phone}
+                  </td>
+                  <td className="px-4 py-3 text-slate-600">{cust.address}</td>
+                  <td className="px-4 py-3 font-semibold text-slate-800">
+                    {cust.customerStatus === "suspended" ? "Dinonaktifkan" : "Aktif"}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleCustomer(cust)}
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 font-bold text-slate-700 hover:border-[#00B4F0]"
+                    >
+                      {cust.customerStatus === "suspended" ? "Aktifkan" : "Nonaktifkan"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Menu 3: Layanan -> Kelola Kategori */}
+      {menu === "layanan" && (
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="space-y-3 lg:col-span-2">
+            {data.categories.map((cat) => (
+              <div
+                key={cat.id}
+                className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4"
+              >
+                <div>
+                  <h4 className="text-sm font-bold text-slate-950">{cat.name}</h4>
+                  <p className="mt-0.5 text-xs text-slate-600">{cat.summary}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleToggleCategory(cat)}
+                  className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold ${
+                    cat.active
+                      ? "bg-emerald-50 text-emerald-800"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {cat.active ? "Aktif" : "Nonaktif"}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <form
+            onSubmit={handleCreateCategory}
+            className="h-fit space-y-3 rounded-2xl border border-slate-200 bg-white p-5"
+          >
+            <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-950">
+              <FolderKanban className="h-4 w-4 text-[#0099D6]" />
+              Tambah Kategori Layanan
+            </h3>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Nama Kategori</label>
+              <input
+                type="text"
+                required
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder="Contoh: Plumbing & Electrical"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Deskripsi</label>
+              <textarea
+                rows={3}
+                required
+                value={newCatSummary}
+                onChange={(e) => setNewCatSummary(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-[#00B4F0] px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-[#38C9FF]"
+            >
+              Simpan Kategori
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Menu 4: Pesanan -> Pantau Pesanan */}
+      {menu === "pesanan" && (
+        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-100 bg-slate-50 text-xs font-bold text-slate-600">
+              <tr>
+                <th className="px-4 py-3">Kode</th>
+                <th className="px-4 py-3">Layanan</th>
+                <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Penyedia</th>
+                <th className="px-4 py-3">Jadwal</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {data.orders.map((order) => (
+                <tr key={order.id} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-3 font-mono font-bold text-slate-900">{order.id}</td>
+                  <td className="px-4 py-3 font-semibold text-slate-800">{order.serviceName}</td>
+                  <td className="px-4 py-3 text-slate-600">{order.customerName}</td>
+                  <td className="px-4 py-3 text-slate-600">{order.providerName}</td>
+                  <td className="px-4 py-3 text-slate-600 tabular-nums">
+                    {order.bookingDate} · {order.timeSlot}
+                  </td>
+                  <td className="px-4 py-3 font-semibold text-slate-800">
+                    {getOrderStatusLabel(order.status)}
+                  </td>
+                  <td className="px-4 py-3 text-right font-bold text-slate-950 tabular-nums">
+                    {formatIDR(order.totalAmount)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Menu 5: Laporan -> Lihat Laporan */}
+      {menu === "laporan" && (
+        <div className="mt-6 space-y-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <span className="text-xs font-semibold text-slate-500">Total Pendapatan</span>
+              <p className="mt-1 text-2xl font-extrabold text-slate-950 tabular-nums">
+                {formatIDR(data.report.totalRevenue)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <span className="text-xs font-semibold text-slate-500">Total Pesanan</span>
+              <p className="mt-1 text-2xl font-extrabold text-slate-950 tabular-nums">
+                {data.report.totalOrders}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <span className="text-xs font-semibold text-slate-500">Layanan Selesai</span>
+              <p className="mt-1 text-2xl font-extrabold text-emerald-700 tabular-nums">
+                {data.report.completedOrders}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <span className="text-xs font-semibold text-slate-500">Mitra Aktif / Pending</span>
+              <p className="mt-1 text-2xl font-extrabold text-slate-950 tabular-nums">
+                {data.report.approvedProviders} / {data.report.pendingProviders}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <h3 className="text-sm font-bold text-slate-950">Ringkasan per Kategori</h3>
+            <div className="mt-4 space-y-3">
+              {data.report.categoryBreakdown.map((item) => (
+                <div
+                  key={item.categoryId}
+                  className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-sm last:border-0 last:pb-0"
+                >
+                  <span className="font-semibold text-slate-800">{item.categoryName}</span>
+                  <div className="flex items-center gap-6 tabular-nums">
+                    <span className="text-xs text-slate-500">{item.orderCount} pesanan</span>
+                    <span className="font-bold text-slate-950">{formatIDR(item.revenue)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Document Inspector Modal for Admin Verification */}
+      {inspectedProvider && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-bold text-slate-950">
+              Periksa Dokumen · {inspectedProvider.displayName}
+            </h3>
+            <p className="mt-1 text-xs text-slate-600">
+              File: {inspectedProvider.documentName} ({inspectedProvider.documentType})
+            </p>
+            <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              {inspectedProvider.documentPreview &&
+              inspectedProvider.documentPreview.startsWith("data:image/") ? (
+                <img
+                  src={inspectedProvider.documentPreview}
+                  alt={`Dokumen ${inspectedProvider.displayName}`}
+                  className="max-h-64 w-full rounded-xl object-contain"
+                />
+              ) : (
+                <div className="py-6 text-center text-xs text-slate-600">
+                  Dokumen pendukung terlampir ({inspectedProvider.documentName}). Data identitas
+                  dan keahlian siap diverifikasi.
+                </div>
+              )}
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setInspectedProvider(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+              >
+                Tutup
+              </button>
+              {inspectedProvider.verificationStatus !== "approved" && (
+                <button
+                  type="button"
+                  onClick={() => void handleVerifyProvider(inspectedProvider.id, "approved")}
+                  className="rounded-xl bg-[#00B4F0] px-4 py-2 text-xs font-bold text-slate-950"
+                >
+                  Setujui & Aktifkan
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
