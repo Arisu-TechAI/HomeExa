@@ -303,8 +303,13 @@ export function AuthModal({
                         : "Atur Ulang Kata Sandi"}
                 </h2>
                 <p className="mt-1 text-xs text-slate-600">
-                  Sesi login disimpan aman pada HTTP-only cookie sehingga akun tetap masuk saat
-                  halaman dimuat ulang.
+                  {tab === "login"
+                    ? "Login sebagai Customer atau Provider melalui Email atau Username"
+                    : tab === "register"
+                      ? "Daftar sebagai Customer untuk memesan layanan atau Provider untuk menawarkan jasa."
+                      : tab === "admin_claim"
+                        ? "Pengaturan akun administrator untuk verifikasi mitra dan katalog."
+                        : "Masukkan email atau username Anda untuk menerima kode verifikasi pemulihan sandi."}
                 </p>
               </div>
               <button

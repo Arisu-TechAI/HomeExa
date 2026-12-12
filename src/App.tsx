@@ -230,6 +230,21 @@ export default function App() {
     return merged.slice(0, 3);
   }, [dynamicReviews]);
 
+  const totalRatingsCount = useMemo(() => {
+    return services.reduce((acc, s) => acc + (s.reviewCount || 0), 0);
+  }, [services]);
+
+  const averageRating = useMemo(() => {
+    const rated = services.filter((s) => (s.reviewCount || 0) > 0);
+    if (rated.length === 0) return "4.9";
+    const totalReviews = rated.reduce((acc, s) => acc + (s.reviewCount || 0), 0);
+    const totalScore = rated.reduce(
+      (acc, s) => acc + (s.rating || 0) * (s.reviewCount || 0),
+      0,
+    );
+    return (totalScore / totalReviews).toFixed(1);
+  }, [services]);
+
   const handleAuthSuccess = async (payload: AuthSuccessPayload) => {
     const nextToken = payload.token ?? null;
     setApiAuthToken(nextToken);
@@ -483,9 +498,11 @@ export default function App() {
                   {/* Clean Unboxed Proof Strip */}
                   <div className="mt-6 grid grid-cols-3 gap-3 border-t border-slate-100 pt-4 sm:mt-10 sm:gap-4 sm:pt-6">
                     <div>
-                      <p className="text-2xl font-extrabold text-slate-950 tabular-nums">4.9 ★</p>
+                      <p className="text-2xl font-extrabold text-slate-950 tabular-nums">
+                        {averageRating} ★
+                      </p>
                       <p className="mt-0.5 text-xs font-medium text-slate-500">
-                        Rata-rata kepuasan 900+ pesanan
+                        Rata-rata kepuasan dari {totalRatingsCount} rating pelanggan
                       </p>
                     </div>
                     <div>
