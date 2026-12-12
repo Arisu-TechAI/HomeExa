@@ -2,10 +2,22 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { BookingOrder, ProviderProfile, PublicUser, ServiceCategory } from "../types/marketplace";
 import {
+  EMAIL_CHANGE_COOLDOWN_MS,
   calculateBookingTotal,
+  canChangeEmail,
   canTransitionOrderStatus,
   computeAdminMetrics,
+  filterProvidersByVerification,
   filterServicesByCategoryAndQuery,
+  formatCoordinatesLabel,
+  formatRemainingCooldown,
+  isSafeAvatarUrl,
+  parseReverseGeocodePayload,
+  sanitizeDocumentPreview,
+  sanitizeLocationCoords,
+  validateBookingDraft,
+  validateProfileUpdateInput,
+  validateProviderChatMessage,
   validateRegistrationInput,
 } from "./marketplaceRules";
 
@@ -175,3 +187,185 @@ test("filterServicesByCategoryAndQuery filters active services properly", () => 
   assert.equal(filterServicesByCategoryAndQuery(services, "ac-maintenance", "").length, 1);
   assert.equal(filterServicesByCategoryAndQuery(services, "all", "apartment").length, 1);
 });
+
+test("canChangeEmail enforces 1x24 hour cooldown between email changes", () => {
+  const baseMs = Date.parse("2026-12-10T10:00:00.000Z");
+
+  assert.equal(canChangeEmail(undefined, baseMs).allowed, true);
+
+  const twoHoursLater = baseMs + 2 * 60 * 60 * 1000;
+  const blocked = canChangeEmail("2026-12-10T10:00:00.000Z", twoHoursLater);
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.remainingMs, EMAIL_CHANGE_COOLDOWN_MS - 2 * 60 * 60 * 1000);
+  assert.equal(formatRemainingCooldown(blocked.remainingMs), "22 jam");
+
+  const exact24Hours = baseMs + EMAIL_CHANGE_COOLDOWN_MS;
+  assert.equal(canChangeEmail("2026-12-10T10:00:00.000Z", exact24Hours).allowed, true);
+});
+
+test("validateProfileUpdateInput checks required profile fields and safe avatars", () => {
+  const invalid = validateProfileUpdateInput({
+    name: "A",
+    email: "bad-email",
+    phone: "123",
+    address: "J",
+    role: "customer",
+  });
+  assert.equal(invalid.length, 4);
+
+  const valid = validateProfileUpdateInput({
+    name: "Siti Rahma",
+    email: "siti@homeexa.id",
+    phone: "081288991122",
+    address: "Jl. Sambaliung No. 9, Samarinda",
+    role: "customer",
+  });
+  assert.equal(valid.length, 0);
+
+  assert.equal(isSafeAvatarUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg=="), true);
+  assert.equal(isSafeAvatarUrl("/assets/aistudio/Gambar_1_090f4dfa.jpeg"), true);
+  assert.equal(isSafeAvatarUrl("data:image/svg+xml;base64,PHN2Zz4="), false);
+  assert.equal(isSafeAvatarUrl("javascript:alert(1)"), false);
+
+  assert.equal(
+    sanitizeDocumentPreview("data:application/pdf;base64,JVBERi0xLjQK"),
+    "data:application/pdf;base64,JVBERi0xLjQK",
+  );
+  assert.equal(sanitizeDocumentPreview("data:text/html;base64,PHNjcmlwdD4="), undefined);
+  assert.equal(sanitizeDocumentPreview("data:image/png;base64,AAAA", 10), undefined);
+});
+
+test("sanitizeLocationCoords validates geographic bounds and formats label", () => {
+  assert.equal(sanitizeLocationCoords(null), undefined);
+  assert.equal(sanitizeLocationCoords({ lat: 95, lng: 106 }), undefined);
+  assert.equal(sanitizeLocationCoords({ lat: -6.2, lng: 200 }), undefined);
+  const valid = sanitizeLocationCoords({ lat: -6.2087634, lng: 106.845599 });
+  assert.deepEqual(valid, { lat: -6.208763, lng: 106.845599 });
+  assert.equal(formatCoordinatesLabel(valid!), "-6.20876, 106.84560");
+});
+
+test("validateBookingDraft enforces required date, slot, address, and hours", () => {
+  const errors = validateBookingDraft({
+    bookingDate: "",
+    timeSlot: "",
+    address: "Jl.",
+    hours: 0,
+  });
+  assert.equal(errors.length, 4);
+
+  const ok = validateBookingDraft({
+    bookingDate: "2026-12-15",
+    timeSlot: "08:00 am",
+    address: "Jl. Jenderal Sudirman No. 52, Jakarta",
+    hours: 2,
+  });
+  assert.equal(ok.length, 0);
+});
+
+test("parseReverseGeocodePayload safely extracts address from v4 or v3 responses", () => {
+  assert.deepEqual(parseReverseGeocodePayload(null), {
+    formattedAddress: null,
+    placeId: null,
+  });
+  assert.deepEqual(
+    parseReverseGeocodePayload({
+      results: [{ formattedAddress: "Jl. Thamrin No. 1, Jakarta", placeId: "ChIJ123" }],
+    }),
+    { formattedAddress: "Jl. Thamrin No. 1, Jakarta", placeId: "ChIJ123" },
+  );
+  assert.deepEqual(
+    parseReverseGeocodePayload({
+      results: [{ formatted_address: "Jl. Kemang Raya No. 8", place_id: "ChIJ456" }],
+    }),
+    { formattedAddress: "Jl. Kemang Raya No. 8", placeId: "ChIJ456" },
+  );
+});
+
+test("filterProvidersByVerification filters active, pending, and rejected providers", () => {
+  const providers: ProviderProfile[] = [
+    {
+      id: "p1",
+      userId: "u1",
+      displayName: "Regina",
+      categoryId: "home-cleaning",
+      specialty: "Cleaning",
+      experienceYears: 4,
+      hourlyRate: 120000,
+      serviceArea: "Jakarta",
+      bio: "Bio",
+      avatarUrl: "",
+      rating: 5,
+      reviewCount: 10,
+      available: true,
+      verificationStatus: "approved",
+      documentName: "doc1.pdf",
+      documentType: "application/pdf",
+      updatedAt: "2026-12-12T00:00:00Z",
+    },
+    {
+      id: "p2",
+      userId: "u2",
+      displayName: "Hendra",
+      categoryId: "balcony-garden",
+      specialty: "Balcony",
+      experienceYears: 2,
+      hourlyRate: 130000,
+      serviceArea: "Jakarta",
+      bio: "Bio",
+      avatarUrl: "",
+      rating: 4.7,
+      reviewCount: 0,
+      available: true,
+      verificationStatus: "pending_verification",
+      documentName: "doc2.jpg",
+      documentType: "image/jpeg",
+      updatedAt: "2026-12-12T00:00:00Z",
+    },
+    {
+      id: "p3",
+      userId: "u3",
+      displayName: "Budi",
+      categoryId: "ac-maintenance",
+      specialty: "AC",
+      experienceYears: 1,
+      hourlyRate: 110000,
+      serviceArea: "Depok",
+      bio: "Bio",
+      avatarUrl: "",
+      rating: 4.5,
+      reviewCount: 0,
+      available: true,
+      verificationStatus: "rejected",
+      rejectionReason: "Foto KTP buram",
+      documentName: "doc3.jpg",
+      documentType: "image/jpeg",
+      updatedAt: "2026-12-12T00:00:00Z",
+    },
+  ];
+
+  assert.equal(filterProvidersByVerification(providers, "all").length, 3);
+  assert.deepEqual(
+    filterProvidersByVerification(providers, "approved").map((p) => p.id),
+    ["p1"],
+  );
+  assert.deepEqual(
+    filterProvidersByVerification(providers, "pending_verification").map((p) => p.id),
+    ["p2"],
+  );
+  assert.deepEqual(
+    filterProvidersByVerification(providers, "rejected").map((p) => p.id),
+    ["p3"],
+  );
+});
+
+test("validateProviderChatMessage enforces non-empty and length bounds", () => {
+  assert.ok(validateProviderChatMessage(""));
+  assert.ok(validateProviderChatMessage("   "));
+  assert.ok(validateProviderChatMessage(null));
+  assert.ok(validateProviderChatMessage("x".repeat(1001)));
+  assert.equal(
+    validateProviderChatMessage("Halo Admin, apakah sertifikat BNSP saya sudah sesuai?"),
+    null,
+  );
+});
+

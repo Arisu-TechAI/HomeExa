@@ -8,6 +8,21 @@ interface SafeImageProps {
   fallbackTitle?: string;
 }
 
+const IMAGE_POSITION_PRESETS: Array<[string, string]> = [
+  ["gambar_2_8c3bc53d.jpeg", "object-[center_26%]"],
+  ["gambar_3_e825938a.jpeg", "object-[center_74%]"],
+];
+
+function resolveImageClassName(src: string, className: string): string {
+  const hasExplicitPosition =
+    /\bobject-(?:top|bottom|left|right|center|\[)/.test(className);
+  if (hasExplicitPosition || !className.includes("object-cover")) {
+    return className;
+  }
+  const preset = IMAGE_POSITION_PRESETS.find(([token]) => src.includes(token));
+  return preset ? `${className} ${preset[1]}` : className;
+}
+
 export function SafeImage({
   src,
   alt,
@@ -39,7 +54,7 @@ export function SafeImage({
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}
-      className={className}
+      className={resolveImageClassName(src, className)}
     />
   );
 }

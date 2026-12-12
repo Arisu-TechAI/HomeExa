@@ -25,6 +25,8 @@ export interface PublicUser {
   email: string;
   phone: string;
   address: string;
+  avatarUrl?: string;
+  emailUpdatedAt?: string;
   role: UserRole;
   customerStatus?: CustomerStatus;
   createdAt: string;
@@ -107,6 +109,10 @@ export interface BookingOrder {
   timeSlot: string;
   hours: number;
   address: string;
+  locationCoords?: {
+    lat: number;
+    lng: number;
+  };
   notes: string;
   selectedAddOns: ServiceAddOn[];
   baseSubtotal: number;
@@ -137,4 +143,14 @@ export interface AdminReportSummary {
     orderCount: number;
     revenue: number;
   }>;
+}
+
+export interface ProviderAdminMessage {
+  id: string;
+  providerId: string;
+  senderRole: "admin" | "provider";
+  senderUserId: string;
+  senderName: string;
+  message: string;
+  createdAt: string;
 }

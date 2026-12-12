@@ -20,6 +20,7 @@ export function CustomerOrdersPanel({
   onRefresh,
 }: CustomerOrdersPanelProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reassignChoice, setReassignChoice] = useState<Record<string, string>>({});
   const [reviewDraft, setReviewDraft] = useState<
@@ -27,6 +28,20 @@ export function CustomerOrdersPanel({
   >({});
 
   const approvedProviders = providers.filter((p) => p.verificationStatus === "approved");
+
+  const handleRefresh = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    setError(null);
+    const minSpinDelay = new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+    try {
+      await Promise.all([onRefresh(), minSpinDelay]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memperbarui status pesanan.");
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const handleRetryPayment = async (orderId: string, simulateFailure = false) => {
     setBusyId(orderId);
@@ -116,11 +131,17 @@ export function CustomerOrdersPanel({
         </div>
         <button
           type="button"
-          onClick={() => void onRefresh()}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:border-[#00B4F0]"
+          disabled={isRefreshing}
+          aria-busy={isRefreshing}
+          onClick={() => void handleRefresh()}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition-all duration-200 ease-out ${
+            isRefreshing
+              ? "cursor-wait border-[#00B4F0] bg-[#F2FBFF] text-slate-900"
+              : "border-slate-200 bg-white text-slate-700 hover:border-[#00B4F0]"
+          }`}
         >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Perbarui Status
+          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-[#008AC4]" : ""}`} />
+          <span>{isRefreshing ? "Memperbarui..." : "Perbarui Status"}</span>
         </button>
       </div>
 

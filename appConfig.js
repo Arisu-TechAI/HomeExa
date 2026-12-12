@@ -11,11 +11,12 @@ export const APP_CONFIG = {
     bgLight: "#FAF8F5", // Warm Neutral Ivory
   },
   contact: {
-    whatsapp: "6281234567890",
-    email: "concierge@homeexa.id",
-    address: "Jl. Jenderal Sudirman Kav. 52, Jakarta Selatan, Indonesia",
+    whatsapp: "0812345678910",
+    email: "homeexa@ac.id",
+    address:
+      "Jl. Sambaliung No. 9, Sempaja Selatan, Kec. Samarinda Utara, Kota Samarinda, Kalimantan Timur",
   },
-  heroImage: "/src/assets/images/hero_homeexa_specialist_1796803097770.jpg",
+  heroImage: "/assets/images/hero_sinta_homeexa.jpg",
   categories: [
     {
       id: "home-cleaning",
@@ -26,21 +27,21 @@ export const APP_CONFIG = {
     },
     {
       id: "ac-maintenance",
-      name: "AC & Appliance Care",
+      name: "Service & Maintenance",
       slug: "ac-maintenance",
       summary: "Servis berkala, cuci AC split, isi freon, dan diagnosa perangkat rumah tangga.",
       active: true,
     },
     {
       id: "balcony-garden",
-      name: "Balcony & Outdoor",
+      name: "Teras & Luar Ruangan",
       slug: "balcony-garden",
       summary: "Pembersihan teras, kaca balkon, dan penataan area taman apartemen maupun rumah.",
       active: true,
     },
     {
       id: "ironing-laundry",
-      name: "Ironing & Folding",
+      name: "Laundry",
       slug: "ironing-laundry",
       summary: "Setrika uap presisi, pelipatan pakaian rapi, dan perawatan tekstil rumah tangga.",
       active: true,
@@ -58,7 +59,7 @@ export const APP_CONFIG = {
       reviewCount: 312,
       description:
         "Pembersihan menyeluruh ruang keluarga, kamar tidur, kaca jendela, dan sanitasi permukaan sentuh dengan peralatan ramah lingkungan.",
-      image: "/src/assets/images/service_home_cleaning_1796803097534.jpg",
+      image: "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
       addOns: [
         { id: "addon-balcony", name: "Balcony Cleaning", price: 65000 },
         { id: "addon-fridge", name: "Inside Fridge & Oven", price: 55000 },
@@ -76,7 +77,7 @@ export const APP_CONFIG = {
       reviewCount: 248,
       description:
         "Pencucian unit indoor dan outdoor bertekanan terukur, pengecekan tekanan refrigeran, dan sterilisasi filter udara.",
-      image: "/src/assets/images/service_ac_maintenance_1796803097457.jpg",
+      image: "/assets/aistudio/gambar_2_8c3bc53d.jpeg",
       addOns: [
         { id: "addon-freon", name: "Top-Up Refrigerant R32", price: 95000 },
         { id: "addon-drain", name: "Pembersihan Pipa Pembuangan", price: 45000 },
@@ -93,7 +94,7 @@ export const APP_CONFIG = {
       reviewCount: 164,
       description:
         "Pembersihan kaca geser, lantai dek kayu atau keramik balkon, serta perapian area tanaman hias agar kembali asri.",
-      image: "/src/assets/images/service_balcony_cleaning_1796803095807.jpg",
+      image: "/assets/aistudio/gambar_6_ed9639c9.jpeg",
       addOns: [
         { id: "addon-plant-care", name: "Nutrisi & Pemangkasan Tanaman", price: 50000 },
         { id: "addon-glass-coat", name: "Anti-Rain Glass Coating", price: 70000 },
@@ -110,7 +111,7 @@ export const APP_CONFIG = {
       reviewCount: 195,
       description:
         "Layanan setrika uap di rumah untuk kemeja kerja, linen, dan pakaian keluarga dengan teknik pelipatan standar hotel.",
-      image: "/src/assets/images/service_ironing_laundry_1796803097203.jpg",
+      image: "/assets/aistudio/gambar_3_e825938a.jpeg",
       addOns: [
         { id: "addon-wardrobe", name: "Penataan Lemari Pakaian", price: 60000 },
         { id: "addon-steam-curtain", name: "Steaming Tirai Ruang Tamu", price: 85000 },
@@ -123,28 +124,28 @@ export const APP_CONFIG = {
       title: "Living Space Sanitization",
       category: "Home Cleaning",
       caption: "Pembersihan detail meja kayu, sofa, dan jendela panoramik dengan standar higienis tinggi.",
-      image: "/src/assets/images/service_home_cleaning_1796803097534.jpg",
+      image: "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
     },
     {
       id: "gal-2",
       title: "Climate System Calibration",
-      category: "AC & Appliance Care",
+      category: "Service & Maintenance",
       caption: "Teknisi bersertifikat memeriksa suhu keluaran dan kebersihan evaporator AC hunian modern.",
-      image: "/src/assets/images/service_ac_maintenance_1796803097457.jpg",
+      image: "/assets/aistudio/gambar_2_8c3bc53d.jpeg",
     },
     {
       id: "gal-3",
       title: "Terrace & Glass Restoration",
-      category: "Balcony & Outdoor",
+      category: "Teras & Luar Ruangan",
       caption: "Area balkon bebas debu dengan kaca geser jernih dan tata tanaman yang tertata rapi.",
-      image: "/src/assets/images/service_balcony_cleaning_1796803095807.jpg",
+      image: "/assets/aistudio/gambar_6_ed9639c9.jpeg",
     },
     {
       id: "gal-4",
       title: "Garment Steam & Fold",
-      category: "Ironing & Folding",
+      category: "Laundry",
       caption: "Pakaian kerja dan handuk keluarga tersusun rapi menggunakan teknik setrika uap aman serat.",
-      image: "/src/assets/images/service_ironing_laundry_1796803097203.jpg",
+      image: "/assets/aistudio/gambar_3_e825938a.jpeg",
     },
   ],
   testimonials: [

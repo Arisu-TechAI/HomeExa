@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  Bot,
   ChevronDown,
   ClipboardList,
   Home,
@@ -13,16 +12,24 @@ import {
   Star,
   User,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Lenis from "lenis";
+import { MotionConfig, motion } from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_CONFIG } from "../appConfig.js";
 import { AdminWorkspace } from "./components/AdminWorkspace";
-import { AiConsultantDrawer } from "./components/AiConsultantDrawer";
+import { AccountProfileView } from "./components/AccountProfileView";
+import { AllServicesView } from "./components/AllServicesView";
 import { AuthModal, type AuthSuccessPayload } from "./components/AuthModal";
 import { BrandLogo } from "./components/BrandLogo";
 import { CustomerOrdersPanel } from "./components/CustomerOrdersPanel";
+import { HeaderSideNavigation, type SideNavItemKey } from "./components/HeaderSideNavigation";
 import { ProviderWorkspace } from "./components/ProviderWorkspace";
 import { SafeImage } from "./components/SafeImage";
+import { ScrollRevealTitle } from "./components/ScrollRevealTitle";
 import { ServiceBookingModal } from "./components/ServiceBookingModal";
+import { ensureGsapRegistered } from "./utils/scrollAnimation";
 import type {
   BookingOrder,
   MarketplaceService,
@@ -72,7 +79,12 @@ export default function App() {
 
   // View navigation
   const [activeView, setActiveView] = useState<
-    "marketplace" | "customer_orders" | "provider_workspace" | "admin_workspace"
+    | "marketplace"
+    | "all_services"
+    | "customer_orders"
+    | "provider_workspace"
+    | "admin_workspace"
+    | "account_profile"
   >("marketplace");
 
   // Marketplace filters & modals
@@ -80,8 +92,69 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedService, setSelectedService] = useState<MarketplaceService | null>(null);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [isAiOpen, setIsAiOpen] = useState(false);
+  const [isSideNavOpen, setIsSideNavOpen] = useState(false);
+  const [activeSideNavKey, setActiveSideNavKey] = useState<SideNavItemKey | null>(null);
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
   const [openFaqId, setOpenFaqId] = useState<string | null>(APP_CONFIG.faq[0]?.id ?? null);
+  const lenisRef = useRef<Lenis | null>(null);
+
+  useEffect(() => {
+    const handleQuotaExceeded = () => {
+      setMapsQuotaExceeded(true);
+    };
+    window.addEventListener("gmp-quota-exceeded", handleQuotaExceeded);
+    return () => {
+      window.removeEventListener("gmp-quota-exceeded", handleQuotaExceeded);
+    };
+  }, []);
+
+  useEffect(() => {
+    ensureGsapRegistered();
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) {
+      return;
+    }
+
+    const lenis = new Lenis({
+      duration: 1.15,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+    });
+    lenisRef.current = lenis;
+
+    lenis.on("scroll", ScrollTrigger.update);
+
+    const tick = (time: number) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+
+    return () => {
+      gsap.ticker.remove(tick);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const lenis = lenisRef.current;
+    if (!lenis) return;
+    if (selectedService || isAuthOpen || isSideNavOpen) {
+      lenis.stop();
+    } else {
+      lenis.start();
+    }
+  }, [selectedService, isAuthOpen, isSideNavOpen]);
+
+  useEffect(() => {
+    if (activeView !== "marketplace") return;
+    const rafId = window.requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeView, providers.length, services.length, selectedCategoryId, searchQuery]);
 
   const loadBootstrap = useCallback(async () => {
     try {
@@ -135,9 +208,11 @@ export default function App() {
       }
     } else if (payload.user.role === "provider") {
       setSelectedService(null);
+      setActiveSideNavKey("provider_workspace");
       setActiveView("provider_workspace");
     } else if (payload.user.role === "admin") {
       setSelectedService(null);
+      setActiveSideNavKey("admin_workspace");
       setActiveView("admin_workspace");
     }
   };
@@ -151,6 +226,8 @@ export default function App() {
     setCurrentProvider(null);
     setNotifications([]);
     setCustomerOrders([]);
+    setIsSideNavOpen(false);
+    setActiveSideNavKey(null);
     setActiveView("marketplace");
   };
 
@@ -159,13 +236,21 @@ export default function App() {
     if (authToken) {
       await loadCustomerOrders(authToken);
     }
+    setActiveSideNavKey("customer_orders");
     setActiveView("customer_orders");
   };
 
-  const handleNavMarketplaceSection = (sectionId: string) => {
+  const handleNavMarketplaceSection = (sectionId: "layanan" | "galeri" | "testimoni" | "faq") => {
+    setActiveSideNavKey(sectionId);
     setActiveView("marketplace");
     window.setTimeout(() => {
-      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
+      const target = document.getElementById(sectionId);
+      if (!target) return;
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(target, { offset: -72 });
+      } else {
+        target.scrollIntoView({ behavior: "smooth" });
+      }
     }, 60);
   };
 
@@ -173,8 +258,35 @@ export default function App() {
     handleNavMarketplaceSection("layanan");
   };
 
+  const openAllServicesPage = () => {
+    setActiveSideNavKey("layanan");
+    setActiveView("all_services");
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0);
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen bg-[#F8FCFF] pb-20 text-slate-900 md:pb-0">
+      {mapsQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{" "}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{" "}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
       {/* Top Bar Contract: 3 clean zones (Brand wordmark — 4 concise links — 1 primary action) */}
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-4 py-3.5 sm:px-6 lg:px-8">
@@ -182,101 +294,84 @@ export default function App() {
             href="#top"
             onClick={(e) => {
               e.preventDefault();
+              setActiveSideNavKey(null);
               setActiveView("marketplace");
-              window.scrollTo({ top: 0, behavior: "smooth" });
+              if (lenisRef.current) {
+                lenisRef.current.scrollTo(0);
+              } else {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
             }}
             className="whitespace-nowrap shrink-0"
           >
             <BrandLogo size="md" />
           </a>
 
-          <nav
-            aria-label="Navigasi utama"
-            className="hidden items-center gap-7 text-sm font-semibold text-slate-600 md:flex"
-          >
-            <button
-              type="button"
-              onClick={() => handleNavMarketplaceSection("layanan")}
-              className="whitespace-nowrap shrink-0 transition-colors hover:text-slate-950"
-            >
-              Layanan
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavMarketplaceSection("galeri")}
-              className="whitespace-nowrap shrink-0 transition-colors hover:text-slate-950"
-            >
-              Galeri
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavMarketplaceSection("testimoni")}
-              className="whitespace-nowrap shrink-0 transition-colors hover:text-slate-950"
-            >
-              Testimoni
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavMarketplaceSection("faq")}
-              className="whitespace-nowrap shrink-0 transition-colors hover:text-slate-950"
-            >
-              FAQ
-            </button>
-            {currentUser?.role === "customer" && (
-              <button
-                type="button"
-                onClick={() => setActiveView("customer_orders")}
-                className="whitespace-nowrap shrink-0 text-[#008AC4] transition-colors hover:text-slate-950"
-              >
-                Pesanan ({customerOrders.length})
-              </button>
-            )}
-            {currentUser?.role === "provider" && (
-              <button
-                type="button"
-                onClick={() => setActiveView("provider_workspace")}
-                className="whitespace-nowrap shrink-0 text-[#008AC4] transition-colors hover:text-slate-950"
-              >
-                Dashboard Mitra
-              </button>
-            )}
-            {currentUser?.role === "admin" && (
-              <button
-                type="button"
-                onClick={() => setActiveView("admin_workspace")}
-                className="whitespace-nowrap shrink-0 text-[#008AC4] transition-colors hover:text-slate-950"
-              >
-                Konsol Admin
-              </button>
-            )}
-          </nav>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {currentUser ? (
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-slate-950 px-4 py-2.5 text-xs font-bold text-[#6cddff] transition-colors hover:bg-slate-800"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Keluar ({currentUser.name.split(" ")[0]})</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsAuthOpen(true)}
-                className="whitespace-nowrap shrink-0 rounded-xl bg-[#00B4F0] px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors hover:bg-[#38C9FF]"
-              >
-                Masuk / Daftar
-              </button>
-            )}
-          </div>
+          <HeaderSideNavigation
+            isOpen={isSideNavOpen}
+            onToggle={() => setIsSideNavOpen((prev) => !prev)}
+            onClose={() => setIsSideNavOpen(false)}
+            activeNavKey={activeSideNavKey}
+            onSelectNavKey={setActiveSideNavKey}
+            currentUser={currentUser}
+            currentProvider={currentProvider}
+            customerOrdersCount={customerOrders.length}
+            onSelectSection={(section) => handleNavMarketplaceSection(section)}
+            onOpenCustomerOrders={() => {
+              setActiveSideNavKey("customer_orders");
+              setActiveView("customer_orders");
+            }}
+            onOpenProviderWorkspace={() => {
+              setActiveSideNavKey("provider_workspace");
+              setActiveView("provider_workspace");
+            }}
+            onOpenAdminWorkspace={() => {
+              setActiveSideNavKey("admin_workspace");
+              setActiveView("admin_workspace");
+            }}
+            onOpenAccountProfile={() => {
+              setActiveSideNavKey("account_profile");
+              setActiveView("account_profile");
+            }}
+            onOpenAuth={() => {
+              setActiveSideNavKey("auth");
+              setIsAuthOpen(true);
+            }}
+            onLogout={() => void handleLogout()}
+          />
         </div>
       </header>
 
       {/* Main Content Switching by Active Role View */}
       <main id="top">
-        {activeView === "customer_orders" && currentUser?.role === "customer" && authToken ? (
+        {activeView === "account_profile" && currentUser && authToken ? (
+          <AccountProfileView
+            user={currentUser}
+            provider={currentProvider}
+            customerOrders={customerOrders}
+            authToken={authToken}
+            onProfileUpdated={({ user, provider }) => {
+              setCurrentUser(user);
+              if (provider !== undefined) {
+                setCurrentProvider(provider);
+              }
+              if (user.role === "provider" || provider !== undefined) {
+                void loadBootstrap();
+              }
+            }}
+            onBackToHome={() => setActiveView("marketplace")}
+            onOpenRoleWorkspace={() => {
+              if (currentUser.role === "admin") {
+                setActiveView("admin_workspace");
+              } else if (currentUser.role === "provider") {
+                setActiveView("provider_workspace");
+              } else {
+                setActiveView("customer_orders");
+              }
+            }}
+            onLogout={() => void handleLogout()}
+          />
+        ) : activeView === "customer_orders" && currentUser?.role === "customer" && authToken ? (
           <CustomerOrdersPanel
             orders={customerOrders}
             providers={providers}
@@ -295,6 +390,17 @@ export default function App() {
               void loadBootstrap();
             }}
           />
+        ) : activeView === "all_services" ? (
+          <AllServicesView
+            services={services}
+            categories={categories}
+            selectedCategoryId={selectedCategoryId}
+            searchQuery={searchQuery}
+            onSelectCategory={setSelectedCategoryId}
+            onSearchChange={setSearchQuery}
+            onSelectService={setSelectedService}
+            onBackToHome={() => setActiveView("marketplace")}
+          />
         ) : activeView === "admin_workspace" && currentUser?.role === "admin" && authToken ? (
           <AdminWorkspace authToken={authToken} onMarketplaceMutated={loadBootstrap} />
         ) : (
@@ -303,17 +409,23 @@ export default function App() {
             <section className="mx-auto max-w-7xl px-4 pt-4 pb-8 sm:px-6 sm:pt-8 sm:pb-12 lg:px-8 lg:pt-12 lg:pb-16">
               <div className="grid grid-cols-1 items-stretch gap-5 sm:gap-8 lg:grid-cols-12">
                 {/* Left Column: Editorial Headline & Direct Actions */}
-                <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-[#fcfdff] p-5 shadow-xs sm:p-10 lg:col-span-7">
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-[#fcfdff] p-5 shadow-xs sm:p-10 lg:col-span-7"
+                >
                   <div>
                     <p className="text-xs font-bold tracking-wide text-[#008AC4]">
                       {APP_CONFIG.brandName} · {APP_CONFIG.businessType}
                     </p>
-                    <h1
+                    <ScrollRevealTitle
+                      as="h1"
+                      text={APP_CONFIG.tagline}
+                      start="top 98%"
                       className="mt-2.5 max-w-xl font-extrabold tracking-tight text-slate-950 sm:mt-3"
                       style={{ fontSize: "clamp(2rem, 4vw, 3.5rem)", lineHeight: 1.08, textWrap: "balance" }}
-                    >
-                      {APP_CONFIG.tagline}
-                    </h1>
+                    />
                     <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-600 sm:mt-4 sm:text-base">
                       {APP_CONFIG.description} Pilih layanan terstandarisasi, tentukan jadwal
                       pagi hingga malam, dan pilih mitra profesional terverifikasi dalam satu alur.
@@ -327,14 +439,6 @@ export default function App() {
                       >
                         <span>Jelajahi Layanan</span>
                         <ArrowRight className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsAiOpen(true)}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 transition-colors hover:border-[#00B4F0] hover:bg-[#F2FBFF] sm:px-5 sm:py-3.5"
-                      >
-                        <Bot className="h-4 w-4 text-[#008AC4]" />
-                        <span>Konsultan Layanan AI</span>
                       </button>
                     </div>
                   </div>
@@ -360,10 +464,16 @@ export default function App() {
                       </p>
                     </div>
                   </div>
-                </div>
+                </motion.div>
 
                 {/* Right Column: Sky-Cyan Specialist Visual matching Reference Screen */}
-                <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-b from-[#7FE2FF] via-[#BDEFFF] to-[#F7FCFF] p-6 shadow-sm ring-1 ring-[#6cddff]/50 lg:col-span-5">
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  whileHover={{ y: -4, transition: { duration: 0.18, ease: "easeOut" } }}
+                  className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-b from-[#7FE2FF] via-[#BDEFFF] to-[#F7FCFF] p-6 shadow-sm ring-1 ring-[#6cddff]/50 transition-shadow duration-200 hover:shadow-lg lg:col-span-5"
+                >
                   <div className="flex items-center justify-between text-xs font-bold text-slate-900">
                     <span>Mitra Terverifikasi</span>
                     <span className="inline-flex items-center gap-1 tabular-nums">
@@ -381,7 +491,10 @@ export default function App() {
                     />
                   </div>
 
-                  <div className="rounded-2xl bg-white/95 p-4 shadow-xs backdrop-blur-xs">
+                  <motion.div
+                    whileHover={{ y: -2, transition: { duration: 0.16, ease: "easeOut" } }}
+                    className="rounded-2xl bg-white/95 p-4 shadow-xs backdrop-blur-xs"
+                  >
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="text-xs font-semibold text-[#008AC4]">Layanan Unggulan</p>
@@ -400,8 +513,8 @@ export default function App() {
                         Book Now
                       </button>
                     </div>
-                  </div>
-                </div>
+                  </motion.div>
+                </motion.div>
               </div>
             </section>
 
@@ -412,9 +525,11 @@ export default function App() {
             >
               <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
                 <div>
-                  <h2 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
-                    Katalog Layanan Rumah Tangga
-                  </h2>
+                  <ScrollRevealTitle
+                    as="h2"
+                    text="Katalog Layanan Rumah Tangga"
+                    className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl"
+                  />
                   <p className="mt-1.5 text-sm text-slate-600">
                     Pilih kategori layanan untuk melihat detail cakupan, layanan tambahan, dan jadwal
                     tersedia.
@@ -443,28 +558,47 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setSelectedCategoryId("all")}
-                  className={`whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+                  className={`relative whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-all duration-300 ease-out active:scale-95 active:bg-[#00b4f0] active:text-[#020618] ${
                     selectedCategoryId === "all"
-                      ? "bg-slate-950 text-[#6cddff]"
-                      : "border border-slate-200 bg-white text-slate-700 hover:border-[#00B4F0]"
+                      ? "border border-[#00b4f0] text-[#020618]"
+                      : "border border-slate-200 bg-white text-slate-700 hover:border-[#00b4f0]"
                   }`}
                 >
-                  Semua Layanan
+                  {selectedCategoryId === "all" && (
+                    <motion.span
+                      layoutId="catalog-category-indicator"
+                      transition={{ duration: 0.3, ease: "easeOut" }}
+                      className="absolute inset-0 rounded-xl bg-[#00b4f0] shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">Semua Layanan</span>
                 </button>
-                {categories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedCategoryId(cat.id)}
-                    className={`whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
-                      selectedCategoryId === cat.id
-                        ? "bg-slate-950 text-[#6cddff]"
-                        : "border border-slate-200 bg-white text-slate-700 hover:border-[#00B4F0]"
-                    }`}
-                  >
-                    {cat.name}
-                  </button>
-                ))}
+                {categories.map((cat) => {
+                  const isActive = selectedCategoryId === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategoryId(cat.id)}
+                      className={`relative whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-all duration-300 ease-out active:scale-95 active:bg-[#00b4f0] active:text-[#020618] ${
+                        isActive
+                          ? "border border-[#00b4f0] text-[#020618]"
+                          : "border border-slate-200 bg-white text-slate-700 hover:border-[#00b4f0]"
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="catalog-category-indicator"
+                          transition={{ duration: 0.3, ease: "easeOut" }}
+                          className="absolute inset-0 rounded-xl bg-[#00b4f0] shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{cat.name}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Service Grid */}
@@ -477,13 +611,22 @@ export default function App() {
                 </div>
               ) : (
                 <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                  {filteredServices.map((srv) => {
+                  {filteredServices.map((srv, idx) => {
                     const catName =
                       categories.find((c) => c.id === srv.categoryId)?.name ?? "Home Service";
                     return (
-                      <article
+                      <motion.article
                         key={srv.id}
-                        className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-[#fcfdff] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                        initial={{ opacity: 0, y: 22 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.12 }}
+                        transition={{
+                          duration: 0.42,
+                          delay: Math.min(idx * 0.055, 0.22),
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
+                        whileHover={{ y: -6, transition: { duration: 0.18, ease: "easeOut" } }}
+                        className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-[#fcfdff] transition-[border-color,box-shadow] duration-200 hover:border-[#6cddff] hover:shadow-lg"
                       >
                         <div>
                           <div className="aspect-4/3 w-full overflow-hidden bg-slate-100">
@@ -491,7 +634,7 @@ export default function App() {
                               src={srv.image}
                               alt={srv.name}
                               fallbackTitle={srv.name}
-                              className="h-full w-full object-cover"
+                              className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                             />
                           </div>
                           <div className="p-5">
@@ -526,20 +669,33 @@ export default function App() {
                             Lihat Detail
                           </button>
                         </div>
-                      </article>
+                      </motion.article>
                     );
                   })}
                 </div>
               )}
+
+              <div className="mt-8 flex justify-center">
+                <button
+                  type="button"
+                  onClick={openAllServicesPage}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#00b4f0] px-6 py-3 text-sm font-bold text-[#020618] shadow-xs transition-all duration-300 ease-out hover:bg-[#38C9FF] active:scale-95"
+                >
+                  <span>Lihat Semua Layanan</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
 
               {/* Verified Preferred Professionals Strip */}
               {providers.length > 0 && (
                 <div className="mt-12 rounded-3xl border border-slate-200/80 bg-white p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-lg font-bold text-slate-950">
-                        Mitra Profesional Terverifikasi
-                      </h3>
+                      <ScrollRevealTitle
+                        as="h3"
+                        text="Mitra Profesional Terverifikasi"
+                        className="text-lg font-bold text-slate-950"
+                      />
                       <p className="text-xs text-slate-600">
                         Setiap penyedia telah melewati pemeriksaan identitas dan sertifikasi oleh
                         Admin HomeExa.
@@ -555,10 +711,19 @@ export default function App() {
                   </div>
 
                   <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    {providers.slice(0, 3).map((prov) => (
-                      <div
+                    {providers.slice(0, 3).map((prov, idx) => (
+                      <motion.div
                         key={prov.id}
-                        className="flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-[#F8FCFF] p-3.5"
+                        initial={{ opacity: 0, y: 16 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.15 }}
+                        transition={{
+                          duration: 0.38,
+                          delay: idx * 0.06,
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
+                        whileHover={{ y: -4, transition: { duration: 0.18, ease: "easeOut" } }}
+                        className="flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-[#F8FCFF] p-3.5 transition-[border-color,box-shadow] duration-200 hover:border-[#6cddff] hover:shadow-sm"
                       >
                         <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full bg-slate-200">
                           <SafeImage
@@ -580,7 +745,7 @@ export default function App() {
                             <span className="text-slate-500">{prov.experienceYears} Thn</span>
                           </p>
                         </div>
-                      </div>
+                      </motion.div>
                     ))}
                   </div>
                 </div>
@@ -593,9 +758,11 @@ export default function App() {
               className="mx-auto max-w-7xl border-t border-slate-200/70 px-4 py-12 sm:px-6 lg:px-8"
             >
               <div>
-                <h2 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
-                  Standar Pengerjaan di Setiap Sudut Rumah
-                </h2>
+                <ScrollRevealTitle
+                  as="h2"
+                  text="Standar Pengerjaan di Setiap Sudut Rumah"
+                  className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl"
+                />
                 <p className="mt-1.5 text-sm text-slate-600">
                   Dokumentasi hasil layanan dari ruang keluarga, unit pendingin udara, balkon,
                   hingga perawatan tekstil.
@@ -603,17 +770,26 @@ export default function App() {
               </div>
 
               <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {APP_CONFIG.gallery.map((item) => (
-                  <figure
+                {APP_CONFIG.gallery.map((item, idx) => (
+                  <motion.figure
                     key={item.id}
-                    className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white"
+                    initial={{ opacity: 0, y: 22 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.12 }}
+                    transition={{
+                      duration: 0.42,
+                      delay: idx * 0.06,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    whileHover={{ y: -6, transition: { duration: 0.18, ease: "easeOut" } }}
+                    className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-[border-color,box-shadow] duration-200 hover:border-[#6cddff] hover:shadow-lg"
                   >
                     <div className="aspect-4/3 w-full overflow-hidden bg-slate-100">
                       <SafeImage
                         src={item.image}
                         alt={item.title}
                         fallbackTitle={item.title}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                       />
                     </div>
                     <figcaption className="p-4">
@@ -621,7 +797,7 @@ export default function App() {
                       <h3 className="mt-1 text-sm font-bold text-slate-950">{item.title}</h3>
                       <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.caption}</p>
                     </figcaption>
-                  </figure>
+                  </motion.figure>
                 ))}
               </div>
             </section>
@@ -634,21 +810,32 @@ export default function App() {
               <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
                 {/* Testimonials */}
                 <div className="lg:col-span-6">
-                  <h2 className="text-2xl font-extrabold tracking-tight text-slate-950">
-                    Testimoni Pelanggan
-                  </h2>
+                  <ScrollRevealTitle
+                    as="h2"
+                    text="Testimoni Pelanggan"
+                    className="text-2xl font-extrabold tracking-tight text-slate-950"
+                  />
                   <p className="mt-1.5 text-sm text-slate-600">
                     Pengalaman nyata keluarga dan penghuni apartemen yang menggunakan HomeExa.
                   </p>
                   <div className="mt-6 space-y-4">
-                    {allTestimonials.map((t) => (
-                      <blockquote
+                    {allTestimonials.map((t, idx) => (
+                      <motion.blockquote
                         key={t.id}
-                        className="rounded-2xl border border-slate-200 bg-white p-5"
+                        initial={{ opacity: 0, y: 18 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.12 }}
+                        transition={{
+                          duration: 0.4,
+                          delay: idx * 0.06,
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
+                        whileHover={{ y: -4, transition: { duration: 0.18, ease: "easeOut" } }}
+                        className="rounded-2xl border border-slate-200 bg-white p-5 transition-[border-color,box-shadow] duration-200 hover:border-[#6cddff] hover:shadow-md"
                       >
                         <div className="flex items-center gap-1 text-amber-400">
-                          {Array.from({ length: Math.round(t.rating) }).map((_, idx) => (
-                            <Star key={idx} className="h-4 w-4 fill-amber-400" />
+                          {Array.from({ length: Math.round(t.rating) }).map((_, starIdx) => (
+                            <Star key={starIdx} className="h-4 w-4 fill-amber-400" />
                           ))}
                         </div>
                         <p className="mt-3 text-sm leading-relaxed text-slate-700">
@@ -657,26 +844,37 @@ export default function App() {
                         <footer className="mt-3 text-xs font-bold text-slate-950">
                           {t.name} <span className="font-normal text-slate-500">· {t.role}</span>
                         </footer>
-                      </blockquote>
+                      </motion.blockquote>
                     ))}
                   </div>
                 </div>
 
                 {/* FAQ Accordion */}
                 <div id="faq" className="lg:col-span-6">
-                  <h2 className="text-2xl font-extrabold tracking-tight text-slate-950">
-                    Pertanyaan Umum (FAQ)
-                  </h2>
+                  <ScrollRevealTitle
+                    as="h2"
+                    text="Pertanyaan Umum (FAQ)"
+                    className="text-2xl font-extrabold tracking-tight text-slate-950"
+                  />
                   <p className="mt-1.5 text-sm text-slate-600">
                     Informasi seputar verifikasi mitra, penjadwalan, dan perlindungan pembayaran.
                   </p>
                   <div className="mt-6 space-y-3">
-                    {APP_CONFIG.faq.map((item) => {
+                    {APP_CONFIG.faq.map((item, idx) => {
                       const isOpen = openFaqId === item.id;
                       return (
-                        <div
+                        <motion.div
                           key={item.id}
-                          className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
+                          initial={{ opacity: 0, y: 16 }}
+                          whileInView={{ opacity: 1, y: 0 }}
+                          viewport={{ once: true, amount: 0.12 }}
+                          transition={{
+                            duration: 0.36,
+                            delay: idx * 0.05,
+                            ease: [0.16, 1, 0.3, 1],
+                          }}
+                          whileHover={{ y: -2, transition: { duration: 0.16, ease: "easeOut" } }}
+                          className="overflow-hidden rounded-2xl border border-slate-200 bg-white transition-[border-color,box-shadow] duration-200 hover:border-[#6cddff] hover:shadow-xs"
                         >
                           <button
                             type="button"
@@ -696,7 +894,7 @@ export default function App() {
                               {item.answer}
                             </div>
                           )}
-                        </div>
+                        </motion.div>
                       );
                     })}
                   </div>
@@ -719,15 +917,15 @@ export default function App() {
           <div className="space-y-2 text-xs">
             <p className="font-bold text-white">Kontak Layanan</p>
             <p className="flex items-center gap-2">
-              <Mail className="h-3.5 w-3.5 text-[#6cddff]" />
+              <Mail className="h-3.5 w-3.5 shrink-0 text-[#6cddff]" />
               {APP_CONFIG.contact.email}
             </p>
             <p className="flex items-center gap-2 tabular-nums">
-              <Phone className="h-3.5 w-3.5 text-[#6cddff]" />
-              +{APP_CONFIG.contact.whatsapp}
+              <Phone className="h-3.5 w-3.5 shrink-0 text-[#6cddff]" />
+              {APP_CONFIG.contact.whatsapp}
             </p>
-            <p className="flex items-center gap-2">
-              <MapPin className="h-3.5 w-3.5 text-[#6cddff]" />
+            <p className="flex items-start gap-2">
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6cddff]" />
               {APP_CONFIG.contact.address}
             </p>
           </div>
@@ -741,13 +939,6 @@ export default function App() {
               >
                 Portal Login & Registrasi Mitra
               </button>
-              <button
-                type="button"
-                onClick={() => setIsAiOpen(true)}
-                className="hover:text-[#6cddff]"
-              >
-                Konsultan Layanan AI
-              </button>
             </div>
           </div>
         </div>
@@ -759,65 +950,87 @@ export default function App() {
       {/* Mobile Bottom Thumb-Zone Navigation (<= 15% mobile height) */}
       <nav
         aria-label="Navigasi seluler"
-        className="fixed right-0 bottom-0 left-0 z-40 grid h-14 grid-cols-4 border-t border-slate-200 bg-white/95 backdrop-blur-md md:hidden"
+        className="fixed right-0 bottom-0 left-0 z-40 grid h-14 grid-cols-3 gap-1 border-t border-slate-200 bg-white/95 px-1.5 py-1 backdrop-blur-md md:hidden"
       >
-        <button
-          type="button"
-          onClick={() => setActiveView("marketplace")}
-          className={`flex flex-col items-center justify-center text-[10px] font-semibold ${
-            activeView === "marketplace" ? "text-[#008AC4]" : "text-slate-600"
-          }`}
-        >
-          <Home className="h-5 w-5" />
-          <span className="mt-0.5">Beranda</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsAiOpen(true)}
-          className="flex flex-col items-center justify-center text-[10px] font-semibold text-slate-600"
-        >
-          <Bot className="h-5 w-5" />
-          <span className="mt-0.5">Konsultan</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (!currentUser) {
-              setIsAuthOpen(true);
-            } else if (currentUser.role === "customer") {
-              setActiveView("customer_orders");
-            } else if (currentUser.role === "provider") {
-              setActiveView("provider_workspace");
-            } else {
-              setActiveView("admin_workspace");
-            }
-          }}
-          className={`flex flex-col items-center justify-center text-[10px] font-semibold ${
-            activeView !== "marketplace" ? "text-[#008AC4]" : "text-slate-600"
-          }`}
-        >
-          <ClipboardList className="h-5 w-5" />
-          <span className="mt-0.5">
-            {currentUser?.role === "admin"
-              ? "Admin"
-              : currentUser?.role === "provider"
-                ? "Mitra"
-                : "Pesanan"}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => (currentUser ? void handleLogout() : setIsAuthOpen(true))}
-          className="flex flex-col items-center justify-center text-[10px] font-semibold text-slate-600"
-        >
-          <User className="h-5 w-5" />
-          <span className="mt-0.5">{currentUser ? "Keluar" : "Masuk"}</span>
-        </button>
+        {(
+          [
+            {
+              id: "home",
+              active: !isAuthOpen && activeView === "marketplace",
+              onClick: () => {
+                setIsAuthOpen(false);
+                setActiveView("marketplace");
+              },
+              icon: <Home className="relative z-10 h-5 w-5" />,
+              label: "Beranda",
+            },
+            {
+              id: "workspace",
+              active:
+                !isAuthOpen &&
+                (activeView === "customer_orders" ||
+                  activeView === "provider_workspace" ||
+                  activeView === "admin_workspace"),
+              onClick: () => {
+                if (!currentUser) {
+                  setIsAuthOpen(true);
+                } else if (currentUser.role === "customer") {
+                  setActiveView("customer_orders");
+                } else if (currentUser.role === "provider") {
+                  setActiveView("provider_workspace");
+                } else {
+                  setActiveView("admin_workspace");
+                }
+              },
+              icon: <ClipboardList className="relative z-10 h-5 w-5" />,
+              label:
+                currentUser?.role === "admin"
+                  ? "Admin"
+                  : currentUser?.role === "provider"
+                    ? "Mitra"
+                    : "Pesanan",
+            },
+            {
+              id: "auth",
+              active: isAuthOpen,
+              onClick: () =>
+                currentUser ? void handleLogout() : setIsAuthOpen(true),
+              icon: currentUser ? (
+                <LogOut className="relative z-10 h-4 w-4" />
+              ) : (
+                <User className="relative z-10 h-4 w-4" />
+              ),
+              label: currentUser ? "Keluar" : "Masuk",
+            },
+          ] as const
+        ).map((item) => (
+          <motion.button
+            key={item.id}
+            type="button"
+            onClick={item.onClick}
+            whileTap={{ scale: 0.94, transition: { duration: 0.16, ease: "easeOut" } }}
+            className={`relative flex flex-col items-center justify-center rounded-xl text-[10px] font-bold transition-all duration-300 ease-out active:scale-95 active:bg-[#00b4f0] active:text-[#020618] ${
+              item.active
+                ? "text-[#020618]"
+                : "text-slate-600 hover:bg-[#00b4f0]/15 hover:text-[#020618]"
+            }`}
+          >
+            {item.active && (
+              <motion.span
+                layoutId="mobile-nav-active-indicator"
+                transition={{ duration: 0.28, ease: "easeOut" }}
+                className="absolute inset-0 rounded-xl bg-[#00b4f0] shadow-xs"
+                aria-hidden="true"
+              />
+            )}
+            {item.icon}
+            <span className="relative z-10 mt-0.5">{item.label}</span>
+          </motion.button>
+        ))}
       </nav>
 
       {/* Modals & Drawers */}
       <ServiceBookingModal
-        key={selectedService?.id ?? "closed"}
         service={selectedService}
         providers={providers}
         currentUser={currentUser}
@@ -835,8 +1048,6 @@ export default function App() {
         onAuthSuccess={(payload) => void handleAuthSuccess(payload)}
       />
 
-      <AiConsultantDrawer isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} />
-
       {/* Current provider badge reminder in console if pending/rejected while browsing marketplace */}
       {currentProvider && activeView === "marketplace" && (
         <div className="fixed right-4 bottom-16 z-30 md:bottom-5">
@@ -850,5 +1061,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </MotionConfig>
   );
 }

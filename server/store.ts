@@ -6,6 +6,7 @@ import type {
   BookingOrder,
   MarketplaceService,
   OrderNotification,
+  ProviderAdminMessage,
   ProviderProfile,
   PublicUser,
   ServiceCategory,
@@ -31,11 +32,22 @@ export interface StoreState {
   services: MarketplaceService[];
   orders: BookingOrder[];
   notifications: OrderNotification[];
+  providerChats: ProviderAdminMessage[];
   adminCredential?: {
     email: string;
     passwordHash: string;
     passwordSalt: string;
     claimedAt: string;
+    passwordUpdatedViaReset?: boolean;
+  };
+  adminProfile?: {
+    name: string;
+    email: string;
+    phone: string;
+    address: string;
+    avatarUrl?: string;
+    emailUpdatedAt?: string;
+    createdAt?: string;
   };
 }
 
@@ -276,6 +288,19 @@ function createSeedState(): StoreState {
     },
   ];
 
+  const providerChats: ProviderAdminMessage[] = [
+    {
+      id: "pchat-1",
+      providerId: "prov-hendra",
+      senderRole: "provider",
+      senderUserId: "prov-user-hendra",
+      senderName: "Hendra Kusuma",
+      message:
+        "Halo Admin, saya sudah mengunggah KTP dan sertifikat keahlian untuk layanan Teras & Luar Ruangan. Mohon informasikan jika ada dokumen tambahan yang diperlukan.",
+      createdAt: now,
+    },
+  ];
+
   return {
     users,
     providers,
@@ -283,6 +308,7 @@ function createSeedState(): StoreState {
     services,
     orders,
     notifications,
+    providerChats,
   };
 }
 
@@ -300,6 +326,32 @@ class MarketplaceStore {
         const raw = fs.readFileSync(STORE_PATH, "utf-8");
         const parsed = JSON.parse(raw) as StoreState;
         if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.services)) {
+          const configImagesById = new Map(APP_CONFIG.products.map((p) => [p.id, p.image]));
+          const configCategoriesById = new Map(APP_CONFIG.categories.map((c) => [c.id, c.name]));
+          let synced = false;
+          for (const srv of parsed.services) {
+            const targetImage = configImagesById.get(srv.id);
+            if (targetImage && srv.image?.startsWith("/src/assets/images/service_")) {
+              srv.image = targetImage;
+              synced = true;
+            }
+          }
+          if (Array.isArray(parsed.categories)) {
+            for (const cat of parsed.categories) {
+              const targetName = configCategoriesById.get(cat.id);
+              if (targetName && cat.name !== targetName) {
+                cat.name = targetName;
+                synced = true;
+              }
+            }
+          }
+          if (!Array.isArray(parsed.providerChats)) {
+            parsed.providerChats = [];
+            synced = true;
+          }
+          if (synced) {
+            this.persist(parsed);
+          }
           return parsed;
         }
       }
@@ -335,6 +387,22 @@ class MarketplaceStore {
     return publicFields;
   }
 
+  getAdminPublicUser(): PublicUser {
+    const profile = this.state.adminProfile;
+    const cred = this.state.adminCredential;
+    return {
+      id: "admin-root",
+      name: profile?.name ?? "Administrator HomeExa",
+      email: profile?.email ?? cred?.email ?? "admin@homeexa.id",
+      phone: profile?.phone ?? "-",
+      address: profile?.address ?? "Kantor Pusat HomeExa",
+      avatarUrl: profile?.avatarUrl,
+      emailUpdatedAt: profile?.emailUpdatedAt,
+      role: "admin",
+      createdAt: profile?.createdAt ?? cred?.claimedAt ?? new Date().toISOString(),
+    };
+  }
+
   createSession(userId: string, role: UserRole): string {
     const token = crypto.randomBytes(32).toString("hex");
     this.sessions.set(token, {
@@ -360,6 +428,14 @@ class MarketplaceStore {
   revokeSession(token: string | undefined): void {
     if (token) {
       this.sessions.delete(token);
+    }
+  }
+
+  revokeUserSessions(userId: string): void {
+    for (const [token, session] of this.sessions.entries()) {
+      if (session.userId === userId) {
+        this.sessions.delete(token);
+      }
     }
   }
 

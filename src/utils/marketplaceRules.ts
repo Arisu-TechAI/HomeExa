@@ -212,3 +212,211 @@ export function formatIDR(amount: number): string {
     maximumFractionDigits: 0,
   }).format(amount);
 }
+
+export const EMAIL_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+export interface EmailCooldownStatus {
+  allowed: boolean;
+  nextAvailableAt: string | null;
+  remainingMs: number;
+}
+
+export function canChangeEmail(
+  emailUpdatedAt: string | undefined,
+  nowMs: number = Date.now(),
+): EmailCooldownStatus {
+  if (!emailUpdatedAt) {
+    return { allowed: true, nextAvailableAt: null, remainingMs: 0 };
+  }
+  const lastMs = Date.parse(emailUpdatedAt);
+  if (!Number.isFinite(lastMs)) {
+    return { allowed: true, nextAvailableAt: null, remainingMs: 0 };
+  }
+  const elapsed = nowMs - lastMs;
+  if (elapsed >= EMAIL_CHANGE_COOLDOWN_MS) {
+    return { allowed: true, nextAvailableAt: null, remainingMs: 0 };
+  }
+  const remainingMs = EMAIL_CHANGE_COOLDOWN_MS - Math.max(0, elapsed);
+  return {
+    allowed: false,
+    nextAvailableAt: new Date(lastMs + EMAIL_CHANGE_COOLDOWN_MS).toISOString(),
+    remainingMs,
+  };
+}
+
+export function formatRemainingCooldown(remainingMs: number): string {
+  if (remainingMs <= 0) return "sekarang";
+  const totalMinutes = Math.ceil(remainingMs / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours <= 0) {
+    return `${minutes} menit`;
+  }
+  if (minutes === 0) {
+    return `${hours} jam`;
+  }
+  return `${hours} jam ${minutes} menit`;
+}
+
+export interface ProfileUpdateValidationInput {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  role?: "customer" | "provider" | "admin";
+}
+
+export function validateProfileUpdateInput(input: ProfileUpdateValidationInput): string[] {
+  const errors: string[] = [];
+  if (!input.name || input.name.trim().length < 2) {
+    errors.push("Nama akun minimal 2 karakter.");
+  }
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!input.email || !emailRegex.test(input.email.trim())) {
+    errors.push("Format alamat email tidak valid.");
+  }
+  const trimmedPhone = (input.phone ?? "").trim();
+  const isDefaultAdminDash = input.role === "admin" && trimmedPhone === "-";
+  if (!isDefaultAdminDash && trimmedPhone.replace(/\D/g, "").length < 9) {
+    errors.push("Nomor telepon minimal 9 digit.");
+  }
+  if (!input.address || input.address.trim().length < 4) {
+    errors.push("Alamat utama minimal 4 karakter.");
+  }
+  return errors;
+}
+
+export function isSafeAvatarUrl(value: string | undefined): boolean {
+  if (!value || value.trim() === "") return true;
+  const trimmed = value.trim();
+  if (trimmed.length > 1_500_000) return false;
+  if (
+    (trimmed.startsWith("/src/assets/images/") || trimmed.startsWith("/assets/aistudio/")) &&
+    !trimmed.includes("..")
+  ) {
+    return /^\/(?:src\/assets\/images|assets\/aistudio)\/[a-zA-Z0-9._-]+$/.test(trimmed);
+  }
+  return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
+}
+
+export function sanitizeDocumentPreview(
+  value: unknown,
+  maxLength = 2_800_000,
+): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > maxLength) return undefined;
+  const isAllowedDataUrl =
+    /^data:(?:image\/(?:png|jpeg|jpg|webp|gif)|application\/pdf);base64,[A-Za-z0-9+/=]+$/i.test(
+      trimmed,
+    );
+  return isAllowedDataUrl ? trimmed : undefined;
+}
+
+export interface LocationCoords {
+  lat: number;
+  lng: number;
+}
+
+export function sanitizeLocationCoords(input: unknown): LocationCoords | undefined {
+  if (!input || typeof input !== "object") return undefined;
+  const candidate = input as { lat?: unknown; lng?: unknown };
+  const lat = Number(candidate.lat);
+  const lng = Number(candidate.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return undefined;
+  return {
+    lat: Number(lat.toFixed(6)),
+    lng: Number(lng.toFixed(6)),
+  };
+}
+
+export function formatCoordinatesLabel(coords: LocationCoords): string {
+  return `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`;
+}
+
+export function validateBookingDraft(input: {
+  bookingDate: string;
+  timeSlot: string;
+  address: string;
+  hours: number;
+}): string[] {
+  const errors: string[] = [];
+  if (!input.bookingDate || !/^\d{4}-\d{2}-\d{2}$/.test(input.bookingDate.trim())) {
+    errors.push("Tanggal kunjungan wajib dipilih.");
+  }
+  if (!input.timeSlot || input.timeSlot.trim().length < 3) {
+    errors.push("Jam kunjungan wajib dipilih.");
+  }
+  if (!input.address || input.address.trim().length < 6) {
+    errors.push("Mohon lengkapi alamat kunjungan minimal 6 karakter.");
+  }
+  if (!Number.isFinite(input.hours) || input.hours < 1 || input.hours > 8) {
+    errors.push("Durasi layanan harus antara 1 hingga 8 jam/unit.");
+  }
+  return errors;
+}
+
+export interface ReverseGeocodeResult {
+  formattedAddress: string | null;
+  placeId: string | null;
+}
+
+export function parseReverseGeocodePayload(payload: unknown): ReverseGeocodeResult {
+  if (!payload || typeof payload !== "object") {
+    return { formattedAddress: null, placeId: null };
+  }
+  const data = payload as {
+    results?: Array<{
+      formattedAddress?: unknown;
+      formatted_address?: unknown;
+      placeId?: unknown;
+      place_id?: unknown;
+    }>;
+  };
+  const first = Array.isArray(data.results) ? data.results[0] : undefined;
+  if (!first || typeof first !== "object") {
+    return { formattedAddress: null, placeId: null };
+  }
+  const formatted =
+    typeof first.formattedAddress === "string" && first.formattedAddress.trim()
+      ? first.formattedAddress.trim()
+      : typeof first.formatted_address === "string" && first.formatted_address.trim()
+        ? first.formatted_address.trim()
+        : null;
+  const placeId =
+    typeof first.placeId === "string" && first.placeId.trim()
+      ? first.placeId.trim()
+      : typeof first.place_id === "string" && first.place_id.trim()
+        ? first.place_id.trim()
+        : null;
+  return { formattedAddress: formatted, placeId };
+}
+
+export type ProviderVerificationFilter =
+  | "all"
+  | "pending_verification"
+  | "approved"
+  | "rejected";
+
+export function filterProvidersByVerification(
+  providers: ProviderProfile[],
+  filter: ProviderVerificationFilter,
+): ProviderProfile[] {
+  if (filter === "all") return providers;
+  return providers.filter((p) => p.verificationStatus === filter);
+}
+
+export function validateProviderChatMessage(message: unknown): string | null {
+  if (typeof message !== "string") {
+    return "Pesan tidak boleh kosong.";
+  }
+  const trimmed = message.trim();
+  if (trimmed.length === 0) {
+    return "Pesan tidak boleh kosong.";
+  }
+  if (trimmed.length > 1000) {
+    return "Pesan maksimal 1.000 karakter.";
+  }
+  return null;
+}

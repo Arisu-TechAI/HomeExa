@@ -1,0 +1,428 @@
+{
+  "users": [
+    {
+      "id": "cust-siti",
+      "name": "Siti Rahma",
+      "email": "siti.rahma@homeexa.id",
+      "phone": "081288991122",
+      "address": "Apartemen Pakubuwono View Tower A Lt. 12, Jakarta Selatan",
+      "role": "customer",
+      "customerStatus": "active",
+      "createdAt": "2026-12-12T03:03:24.265Z"
+    },
+    {
+      "id": "cust-dimas",
+      "name": "Dimas Pratama",
+      "email": "dimas.pratama@homeexa.id",
+      "phone": "081377665544",
+      "address": "Jl. Kemang Timur No. 48, Jakarta Selatan",
+      "role": "customer",
+      "customerStatus": "active",
+      "createdAt": "2026-12-12T03:03:24.265Z"
+    },
+    {
+      "id": "prov-user-regina",
+      "name": "Regina Putri",
+      "email": "regina.putri@homeexa.id",
+      "phone": "081122334455",
+      "address": "Kebayoran Baru, Jakarta Selatan",
+      "role": "provider",
+      "createdAt": "2026-12-12T03:03:24.265Z"
+    },
+    {
+      "id": "prov-user-tanya",
+      "name": "Tanya Larasati",
+      "email": "tanya.larasati@homeexa.id",
+      "phone": "081233445566",
+      "address": "Menteng, Jakarta Pusat",
+      "role": "provider",
+      "createdAt": "2026-12-12T03:03:24.265Z"
+    },
+    {
+      "id": "prov-user-bagas",
+      "name": "Bagas Santoso",
+      "email": "bagas.santoso@homeexa.id",
+      "phone": "081566778899",
+      "address": "Pondok Indah, Jakarta Selatan",
+      "role": "provider",
+      "createdAt": "2026-12-12T03:03:24.265Z"
+    },
+    {
+      "id": "prov-user-hendra",
+      "name": "Hendra Kusuma",
+      "email": "hendra.kusuma@homeexa.id",
+      "phone": "081788990011",
+      "address": "BSD City, Tangerang Selatan",
+      "role": "provider",
+      "createdAt": "2026-12-12T03:03:24.265Z"
+    }
+  ],
+  "providers": [
+    {
+      "id": "prov-regina",
+      "userId": "prov-user-regina",
+      "displayName": "Lilia",
+      "categoryId": "home-cleaning",
+      "specialty": "Deep Home Cleaning",
+      "experienceYears": 5,
+      "hourlyRate": 50000,
+      "serviceArea": "Samarinda Seberang",
+      "bio": "Spesialis perawatan kebersihan interior apartemen dan hunian modern dengan peralatan ramah lingkungan bersertifikat.",
+      "avatarUrl": "/src/assets/images/provider_portrait_regina_1796803096807.jpg",
+      "rating": 5,
+      "reviewCount": 142,
+      "available": true,
+      "verificationStatus": "approved",
+      "documentName": "sertifikat_kebersihan_regina.pdf",
+      "documentType": "application/pdf",
+      "updatedAt": "2026-12-12T06:23:44.696Z"
+    },
+    {
+      "id": "prov-tanya",
+      "userId": "prov-user-tanya",
+      "displayName": "Tanya Larasati",
+      "categoryId": "ironing-laundry",
+      "specialty": "Executive Ironing, Wardrobe & Linen Care",
+      "experienceYears": 4,
+      "hourlyRate": 110000,
+      "serviceArea": "Jakarta Pusat & Selatan",
+      "bio": "Berpengalaman menata lemari pakaian keluarga dan menyetrika tekstil halus dengan standar perhotelan.",
+      "avatarUrl": "/src/assets/images/service_ironing_laundry_1796803097203.jpg",
+      "rating": 4.8,
+      "reviewCount": 98,
+      "available": true,
+      "verificationStatus": "approved",
+      "documentName": "sertifikat_garment_tanya.pdf",
+      "documentType": "application/pdf",
+      "updatedAt": "2026-12-12T03:03:24.265Z"
+    },
+    {
+      "id": "prov-bagas",
+      "userId": "prov-user-bagas",
+      "displayName": "Bagas Santoso",
+      "categoryId": "ac-maintenance",
+      "specialty": "Teknisi AC Split & Inverter Bersertifikat",
+      "experienceYears": 6,
+      "hourlyRate": 145000,
+      "serviceArea": "Jabodetabek",
+      "bio": "Teknisi pendingin udara bersertifikat BNSP untuk perawatan berkala, pencucian unit, dan kalibrasi refrigeran.",
+      "avatarUrl": "/src/assets/images/service_ac_maintenance_1796803097457.jpg",
+      "rating": 4.9,
+      "reviewCount": 186,
+      "available": true,
+      "verificationStatus": "approved",
+      "documentName": "lisensi_teknisi_bagas.pdf",
+      "documentType": "application/pdf",
+      "updatedAt": "2026-12-12T03:03:24.265Z"
+    },
+    {
+      "id": "prov-hendra",
+      "userId": "prov-user-hendra",
+      "displayName": "Hendra Kusuma",
+      "categoryId": "balcony-garden",
+      "specialty": "Balcony, Glass & Outdoor Detailing",
+      "experienceYears": 3,
+      "hourlyRate": 135000,
+      "serviceArea": "Jakarta Barat & Tangerang Selatan",
+      "bio": "Menangani pembersihan kaca balkon, dek kayu, dan perawatan tanaman hias area outdoor apartemen.",
+      "avatarUrl": "/src/assets/images/service_balcony_cleaning_1796803095807.jpg",
+      "rating": 4.7,
+      "reviewCount": 41,
+      "available": true,
+      "verificationStatus": "pending_verification",
+      "documentName": "ktp_dan_sertifikat_hendra.jpg",
+      "documentType": "image/jpeg",
+      "updatedAt": "2026-12-12T03:03:24.265Z"
+    }
+  ],
+  "categories": [
+    {
+      "id": "home-cleaning",
+      "name": "Home Cleaning",
+      "slug": "home-cleaning",
+      "summary": "Perawatan kebersihan menyeluruh untuk ruang tamu, kamar tidur, dapur, dan kamar mandi.",
+      "active": true
+    },
+    {
+      "id": "ac-maintenance",
+      "name": "Service & Maintenance",
+      "slug": "ac-maintenance",
+      "summary": "Servis berkala, cuci AC split, isi freon, dan diagnosa perangkat rumah tangga.",
+      "active": true
+    },
+    {
+      "id": "balcony-garden",
+      "name": "Teras & Luar Ruangan",
+      "slug": "balcony-garden",
+      "summary": "Pembersihan teras, kaca balkon, dan penataan area taman apartemen maupun rumah.",
+      "active": true
+    },
+    {
+      "id": "ironing-laundry",
+      "name": "Laundry",
+      "slug": "ironing-laundry",
+      "summary": "Setrika uap presisi, pelipatan pakaian rapi, dan perawatan tekstil rumah tangga.",
+      "active": true
+    }
+  ],
+  "services": [
+    {
+      "id": "srv-home-cleaning",
+      "categoryId": "home-cleaning",
+      "name": "Signature Home Cleaning",
+      "price": 120000,
+      "unit": "jam",
+      "durationHours": 2,
+      "rating": 4.9,
+      "reviewCount": 312,
+      "description": "Pembersihan menyeluruh ruang keluarga, kamar tidur, kaca jendela, dan sanitasi permukaan sentuh dengan peralatan ramah lingkungan.",
+      "image": "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
+      "addOns": [
+        {
+          "id": "addon-balcony",
+          "name": "Balcony Cleaning",
+          "price": 65000
+        },
+        {
+          "id": "addon-fridge",
+          "name": "Inside Fridge & Oven",
+          "price": 55000
+        },
+        {
+          "id": "addon-ironing",
+          "name": "Ironing & Folding (1 Jam)",
+          "price": 60000
+        }
+      ],
+      "active": true
+    },
+    {
+      "id": "srv-ac-maintenance",
+      "categoryId": "ac-maintenance",
+      "name": "Precision AC Maintenance",
+      "price": 145000,
+      "unit": "unit",
+      "durationHours": 1,
+      "rating": 4.8,
+      "reviewCount": 248,
+      "description": "Pencucian unit indoor dan outdoor bertekanan terukur, pengecekan tekanan refrigeran, dan sterilisasi filter udara.",
+      "image": "/assets/aistudio/gambar_2_8c3bc53d.jpeg",
+      "addOns": [
+        {
+          "id": "addon-freon",
+          "name": "Top-Up Refrigerant R32",
+          "price": 95000
+        },
+        {
+          "id": "addon-drain",
+          "name": "Pembersihan Pipa Pembuangan",
+          "price": 45000
+        }
+      ],
+      "active": true
+    },
+    {
+      "id": "srv-balcony-care",
+      "categoryId": "balcony-garden",
+      "name": "Balcony & Glass Detailing",
+      "price": 135000,
+      "unit": "jam",
+      "durationHours": 2,
+      "rating": 4.9,
+      "reviewCount": 164,
+      "description": "Pembersihan kaca geser, lantai dek kayu atau keramik balkon, serta perapian area tanaman hias agar kembali asri.",
+      "image": "/assets/aistudio/gambar_6_ed9639c9.jpeg",
+      "addOns": [
+        {
+          "id": "addon-plant-care",
+          "name": "Nutrisi & Pemangkasan Tanaman",
+          "price": 50000
+        },
+        {
+          "id": "addon-glass-coat",
+          "name": "Anti-Rain Glass Coating",
+          "price": 70000
+        }
+      ],
+      "active": true
+    },
+    {
+      "id": "srv-ironing-folding",
+      "categoryId": "ironing-laundry",
+      "name": "Executive Ironing & Folding",
+      "price": 110000,
+      "unit": "jam",
+      "durationHours": 2,
+      "rating": 4.8,
+      "reviewCount": 195,
+      "description": "Layanan setrika uap di rumah untuk kemeja kerja, linen, dan pakaian keluarga dengan teknik pelipatan standar hotel.",
+      "image": "/assets/aistudio/gambar_3_e825938a.jpeg",
+      "addOns": [
+        {
+          "id": "addon-wardrobe",
+          "name": "Penataan Lemari Pakaian",
+          "price": 60000
+        },
+        {
+          "id": "addon-steam-curtain",
+          "name": "Steaming Tirai Ruang Tamu",
+          "price": 85000
+        }
+      ],
+      "active": true
+    }
+  ],
+  "orders": [
+    {
+      "id": "HX-2026-9559",
+      "customerId": "cust-siti",
+      "customerName": "Siti Rahma",
+      "customerPhone": "081288991122",
+      "providerId": "prov-regina",
+      "providerName": "Lilia",
+      "serviceId": "srv-home-cleaning",
+      "serviceName": "Signature Home Cleaning",
+      "categoryId": "home-cleaning",
+      "bookingDate": "2026-12-13",
+      "timePeriod": "Morning",
+      "timeSlot": "08:00 am",
+      "hours": 2,
+      "address": "Jl. MH Thamrin No.1, Menteng, Kec. Menteng, Kota Jakarta Pusat, Daerah Khusus Ibukota Jakarta 10310",
+      "locationCoords": {
+        "lat": -6.194571,
+        "lng": 106.819969
+      },
+      "notes": "Fokus area ruang tamu dan kaca balkon",
+      "selectedAddOns": [],
+      "baseSubtotal": 240000,
+      "addOnsSubtotal": 0,
+      "platformFee": 12000,
+      "totalAmount": 252000,
+      "paymentMethod": "QRIS Instan",
+      "status": "pending_payment",
+      "createdAt": "2026-12-12T09:03:44.392Z",
+      "updatedAt": "2026-12-12T09:03:44.392Z"
+    },
+    {
+      "id": "HX-2026-7522",
+      "customerId": "cust-siti",
+      "customerName": "Siti Rahma",
+      "customerPhone": "081288991122",
+      "providerId": "prov-bagas",
+      "providerName": "Bagas Santoso",
+      "serviceId": "srv-ac-maintenance",
+      "serviceName": "Precision AC Maintenance",
+      "categoryId": "ac-maintenance",
+      "bookingDate": "2026-12-13",
+      "timePeriod": "Morning",
+      "timeSlot": "08:00 am",
+      "hours": 1,
+      "address": "Apartemen Pakubuwono View Tower A Lt. 12, Jakarta Selatan",
+      "notes": "",
+      "selectedAddOns": [],
+      "baseSubtotal": 145000,
+      "addOnsSubtotal": 0,
+      "platformFee": 7250,
+      "totalAmount": 152250,
+      "paymentMethod": "QRIS Instan",
+      "status": "waiting_provider",
+      "createdAt": "2026-12-12T06:20:55.797Z",
+      "updatedAt": "2026-12-12T06:21:02.766Z"
+    },
+    {
+      "id": "HX-2026-1041",
+      "customerId": "cust-siti",
+      "customerName": "Siti Rahma",
+      "customerPhone": "081288991122",
+      "providerId": "prov-regina",
+      "providerName": "Regina Putri",
+      "serviceId": "srv-home-cleaning",
+      "serviceName": "Signature Home Cleaning",
+      "categoryId": "home-cleaning",
+      "bookingDate": "2026-12-10",
+      "timePeriod": "Morning",
+      "timeSlot": "08:00 am",
+      "hours": 2,
+      "address": "Apartemen Pakubuwono View Tower A Lt. 12, Jakarta Selatan",
+      "notes": "Fokus ruang keluarga dan balkon depan.",
+      "selectedAddOns": [
+        {
+          "id": "addon-balcony",
+          "name": "Balcony Cleaning",
+          "price": 65000
+        }
+      ],
+      "baseSubtotal": 240000,
+      "addOnsSubtotal": 65000,
+      "platformFee": 15250,
+      "totalAmount": 320250,
+      "paymentMethod": "QRIS Instan",
+      "status": "completed",
+      "ratingGiven": 5,
+      "reviewComment": "Pengerjaan sangat rapi, bersih menyeluruh, dan datang tepat waktu.",
+      "createdAt": "2026-12-12T03:03:24.265Z",
+      "updatedAt": "2026-12-12T03:03:24.265Z"
+    },
+    {
+      "id": "HX-2026-1042",
+      "customerId": "cust-dimas",
+      "customerName": "Dimas Pratama",
+      "customerPhone": "081377665544",
+      "providerId": "prov-regina",
+      "providerName": "Regina Putri",
+      "serviceId": "srv-home-cleaning",
+      "serviceName": "Signature Home Cleaning",
+      "categoryId": "home-cleaning",
+      "bookingDate": "2026-12-12",
+      "timePeriod": "Morning",
+      "timeSlot": "09:00 am",
+      "hours": 2,
+      "address": "Jl. Kemang Timur No. 48, Jakarta Selatan",
+      "notes": "Mohon bawa cairan pembersih kayu netral.",
+      "selectedAddOns": [],
+      "baseSubtotal": 240000,
+      "addOnsSubtotal": 0,
+      "platformFee": 12000,
+      "totalAmount": 252000,
+      "paymentMethod": "Virtual Account BCA",
+      "status": "waiting_provider",
+      "createdAt": "2026-12-12T03:03:24.265Z",
+      "updatedAt": "2026-12-12T03:03:24.265Z"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "notif-784a2e1f",
+      "userId": "cust-siti",
+      "title": "Pembayaran Berhasil",
+      "message": "Pesanan HX-2026-7522 telah dibuat dan diteruskan ke Bagas Santoso.",
+      "type": "success",
+      "read": false,
+      "createdAt": "2026-12-12T06:21:02.767Z"
+    },
+    {
+      "id": "notif-9656c61a",
+      "userId": "prov-user-bagas",
+      "title": "Pesanan Baru Masuk",
+      "message": "Siti Rahma memesan Precision AC Maintenance (2026-12-13, 08:00 am).",
+      "type": "info",
+      "read": false,
+      "createdAt": "2026-12-12T06:21:02.766Z"
+    },
+    {
+      "id": "notif-1",
+      "userId": "prov-user-regina",
+      "title": "Pesanan Baru Masuk",
+      "message": "Dimas Pratama memesan Signature Home Cleaning untuk 2026-12-12 pukul 09:00 am.",
+      "type": "info",
+      "read": false,
+      "createdAt": "2026-12-12T03:03:24.265Z"
+    }
+  ],
+  "adminCredential": {
+    "email": "admin@homeexa.id",
+    "passwordHash": "fd1335d7d31583a81761b19b2ac0ac432ac3070c94afb4275ff08695dfa20c994e05003d09f969da99673826f9ca1bcb3577d06d5d171f7f8ee18b79fa4679cf",
+    "passwordSalt": "5dc39a1ea4c67f90ae0eed793db0fedd",
+    "claimedAt": "2026-12-12T06:32:18.771Z"
+  }
+}

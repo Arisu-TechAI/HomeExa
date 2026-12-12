@@ -24,11 +24,11 @@ var APP_CONFIG = {
     // Warm Neutral Ivory
   },
   contact: {
-    whatsapp: "6281234567890",
-    email: "concierge@homeexa.id",
-    address: "Jl. Jenderal Sudirman Kav. 52, Jakarta Selatan, Indonesia"
+    whatsapp: "0812345678910",
+    email: "homeexa@ac.id",
+    address: "Jl. Sambaliung No. 9, Sempaja Selatan, Kec. Samarinda Utara, Kota Samarinda, Kalimantan Timur"
   },
-  heroImage: "/src/assets/images/hero_homeexa_specialist_1796803097770.jpg",
+  heroImage: "/assets/images/hero_sinta_homeexa.jpg",
   categories: [
     {
       id: "home-cleaning",
@@ -477,6 +477,21 @@ var MarketplaceStore = class {
     const { passwordHash: _ph, passwordSalt: _ps, ...publicFields } = user;
     return publicFields;
   }
+  getAdminPublicUser() {
+    const profile = this.state.adminProfile;
+    const cred = this.state.adminCredential;
+    return {
+      id: "admin-root",
+      name: profile?.name ?? "Administrator HomeExa",
+      email: profile?.email ?? cred?.email ?? "admin@homeexa.id",
+      phone: profile?.phone ?? "-",
+      address: profile?.address ?? "Kantor Pusat HomeExa",
+      avatarUrl: profile?.avatarUrl,
+      emailUpdatedAt: profile?.emailUpdatedAt,
+      role: "admin",
+      createdAt: profile?.createdAt ?? cred?.claimedAt ?? (/* @__PURE__ */ new Date()).toISOString()
+    };
+  }
   createSession(userId, role) {
     const token = crypto.randomBytes(32).toString("hex");
     this.sessions.set(token, {
@@ -500,6 +515,13 @@ var MarketplaceStore = class {
   revokeSession(token) {
     if (token) {
       this.sessions.delete(token);
+    }
+  }
+  revokeUserSessions(userId) {
+    for (const [token, session] of this.sessions.entries()) {
+      if (session.userId === userId) {
+        this.sessions.delete(token);
+      }
     }
   }
   addNotification(userId, title, message, type) {
@@ -628,11 +650,104 @@ function computeAdminMetrics(orders, users, providers, categories) {
     categoryBreakdown
   };
 }
+var EMAIL_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1e3;
+function canChangeEmail(emailUpdatedAt, nowMs = Date.now()) {
+  if (!emailUpdatedAt) {
+    return { allowed: true, nextAvailableAt: null, remainingMs: 0 };
+  }
+  const lastMs = Date.parse(emailUpdatedAt);
+  if (!Number.isFinite(lastMs)) {
+    return { allowed: true, nextAvailableAt: null, remainingMs: 0 };
+  }
+  const elapsed = nowMs - lastMs;
+  if (elapsed >= EMAIL_CHANGE_COOLDOWN_MS) {
+    return { allowed: true, nextAvailableAt: null, remainingMs: 0 };
+  }
+  const remainingMs = EMAIL_CHANGE_COOLDOWN_MS - Math.max(0, elapsed);
+  return {
+    allowed: false,
+    nextAvailableAt: new Date(lastMs + EMAIL_CHANGE_COOLDOWN_MS).toISOString(),
+    remainingMs
+  };
+}
+function formatRemainingCooldown(remainingMs) {
+  if (remainingMs <= 0) return "sekarang";
+  const totalMinutes = Math.ceil(remainingMs / 6e4);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours <= 0) {
+    return `${minutes} menit`;
+  }
+  if (minutes === 0) {
+    return `${hours} jam`;
+  }
+  return `${hours} jam ${minutes} menit`;
+}
+function validateProfileUpdateInput(input) {
+  const errors = [];
+  if (!input.name || input.name.trim().length < 2) {
+    errors.push("Nama akun minimal 2 karakter.");
+  }
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!input.email || !emailRegex.test(input.email.trim())) {
+    errors.push("Format alamat email tidak valid.");
+  }
+  const trimmedPhone = (input.phone ?? "").trim();
+  const isDefaultAdminDash = input.role === "admin" && trimmedPhone === "-";
+  if (!isDefaultAdminDash && trimmedPhone.replace(/\D/g, "").length < 9) {
+    errors.push("Nomor telepon minimal 9 digit.");
+  }
+  if (!input.address || input.address.trim().length < 4) {
+    errors.push("Alamat utama minimal 4 karakter.");
+  }
+  return errors;
+}
+function isSafeAvatarUrl(value) {
+  if (!value || value.trim() === "") return true;
+  const trimmed = value.trim();
+  if (trimmed.length > 15e5) return false;
+  if (trimmed.startsWith("/src/assets/images/") && !trimmed.includes("..")) {
+    return /^\/src\/assets\/images\/[a-zA-Z0-9._-]+$/.test(trimmed);
+  }
+  return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
+}
+function sanitizeLocationCoords(input) {
+  if (!input || typeof input !== "object") return void 0;
+  const candidate = input;
+  const lat = Number(candidate.lat);
+  const lng = Number(candidate.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return void 0;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return void 0;
+  return {
+    lat: Number(lat.toFixed(6)),
+    lng: Number(lng.toFixed(6))
+  };
+}
+function parseReverseGeocodePayload(payload) {
+  if (!payload || typeof payload !== "object") {
+    return { formattedAddress: null, placeId: null };
+  }
+  const data = payload;
+  const first = Array.isArray(data.results) ? data.results[0] : void 0;
+  if (!first || typeof first !== "object") {
+    return { formattedAddress: null, placeId: null };
+  }
+  const formatted = typeof first.formattedAddress === "string" && first.formattedAddress.trim() ? first.formattedAddress.trim() : typeof first.formatted_address === "string" && first.formatted_address.trim() ? first.formatted_address.trim() : null;
+  const placeId = typeof first.placeId === "string" && first.placeId.trim() ? first.placeId.trim() : typeof first.place_id === "string" && first.place_id.trim() ? first.place_id.trim() : null;
+  return { formattedAddress: formatted, placeId };
+}
 
 // server.ts
 var __dirname = path2.dirname(fileURLToPath(import.meta.url));
 var PORT = Number(process.env.PORT) || 3e3;
 var IS_PRODUCTION = process.env.NODE_ENV === "production";
+var passwordResetChallenges = /* @__PURE__ */ new Map();
+function maskEmailAddress(email) {
+  const [local, domain] = email.split("@");
+  if (!local || !domain) return email;
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+}
 function extractBearerToken(req) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) return void 0;
@@ -645,15 +760,7 @@ function getAuthenticatedContext(req) {
   if (session.role === "admin") {
     return {
       session,
-      user: {
-        id: session.userId,
-        name: "Administrator HomeExa",
-        email: store.getState().adminCredential?.email ?? "admin@homeexa.id",
-        phone: "-",
-        address: "Kantor Pusat HomeExa",
-        role: "admin",
-        createdAt: (/* @__PURE__ */ new Date()).toISOString()
-      }
+      user: store.getAdminPublicUser()
     };
   }
   const user = store.getState().users.find((u) => u.id === session.userId);
@@ -800,10 +907,17 @@ async function startServer() {
     const normalizedEmail = String(email).trim().toLowerCase();
     const state = store.getState();
     const envAdminPass = process.env.ADMIN_PASSCODE?.trim();
-    const isAdminEmail = normalizedEmail === "admin@homeexa.id" || state.adminCredential && state.adminCredential.email.toLowerCase() === normalizedEmail;
+    const adminPublicUser = store.getAdminPublicUser();
+    const isAdminEmail = normalizedEmail === adminPublicUser.email.toLowerCase() || !state.adminProfile?.email && !state.adminCredential?.email && normalizedEmail === "admin@homeexa.id";
     if (isAdminEmail) {
       let adminAuthenticated = false;
-      if (envAdminPass && envAdminPass.length > 0) {
+      if (state.adminCredential?.passwordUpdatedViaReset) {
+        adminAuthenticated = verifySecret(
+          String(password),
+          state.adminCredential.passwordHash,
+          state.adminCredential.passwordSalt
+        );
+      } else if (envAdminPass && envAdminPass.length > 0) {
         const a = Buffer.from(String(password));
         const b = Buffer.from(envAdminPass);
         adminAuthenticated = a.length === b.length && crypto2.timingSafeEqual(a, b);
@@ -826,15 +940,7 @@ async function startServer() {
       const token2 = store.createSession("admin-root", "admin");
       res.json({
         token: token2,
-        user: {
-          id: "admin-root",
-          name: "Administrator HomeExa",
-          email: state.adminCredential?.email ?? "admin@homeexa.id",
-          phone: "-",
-          address: "Kantor Pusat HomeExa",
-          role: "admin",
-          createdAt: (/* @__PURE__ */ new Date()).toISOString()
-        },
+        user: store.getAdminPublicUser(),
         notifications: []
       });
       return;
@@ -887,25 +993,25 @@ async function startServer() {
       return;
     }
     const { hash, salt } = hashSecret(cleanPassword);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
     state.adminCredential = {
       email: cleanEmail,
       passwordHash: hash,
       passwordSalt: salt,
-      claimedAt: (/* @__PURE__ */ new Date()).toISOString()
+      claimedAt: now
+    };
+    state.adminProfile = {
+      name: "Administrator HomeExa",
+      email: cleanEmail,
+      phone: "-",
+      address: "Kantor Pusat HomeExa",
+      createdAt: now
     };
     store.save();
     const token = store.createSession("admin-root", "admin");
     res.status(201).json({
       token,
-      user: {
-        id: "admin-root",
-        name: "Administrator HomeExa",
-        email: cleanEmail,
-        phone: "-",
-        address: "Kantor Pusat HomeExa",
-        role: "admin",
-        createdAt: (/* @__PURE__ */ new Date()).toISOString()
-      },
+      user: store.getAdminPublicUser(),
       notifications: []
     });
   });
@@ -947,6 +1053,248 @@ async function startServer() {
     const provider = ctx.user.role === "provider" ? state.providers.find((p) => p.userId === ctx.user.id) : void 0;
     const notifications = state.notifications.filter((n) => n.userId === ctx.user.id);
     res.json({ user: ctx.user, provider, notifications });
+  });
+  app.put("/api/account/profile", (req, res) => {
+    const ctx = getAuthenticatedContext(req);
+    if (!ctx) {
+      res.status(401).json({ error: "Silakan masuk terlebih dahulu untuk memperbarui akun." });
+      return;
+    }
+    const { name, email, phone, address, avatarUrl } = req.body ?? {};
+    const cleanName = String(name ?? "").trim();
+    const cleanEmail = String(email ?? "").trim().toLowerCase();
+    const cleanPhone = String(phone ?? "").trim();
+    const cleanAddress = String(address ?? "").trim();
+    const validationErrors = validateProfileUpdateInput({
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      address: cleanAddress,
+      role: ctx.user.role
+    });
+    if (validationErrors.length > 0) {
+      res.status(400).json({ error: validationErrors[0], errors: validationErrors });
+      return;
+    }
+    if (avatarUrl !== void 0 && typeof avatarUrl !== "string") {
+      res.status(400).json({ error: "Format foto profil tidak valid." });
+      return;
+    }
+    if (typeof avatarUrl === "string" && !isSafeAvatarUrl(avatarUrl)) {
+      res.status(400).json({
+        error: "Foto profil harus berupa file gambar PNG, JPG, WEBP, atau GIF maksimal 1,5 MB."
+      });
+      return;
+    }
+    const state = store.getState();
+    const currentEmail = ctx.user.email.toLowerCase();
+    const isEmailChanging = cleanEmail !== currentEmail;
+    if (isEmailChanging) {
+      const cooldown = canChangeEmail(ctx.user.emailUpdatedAt);
+      if (!cooldown.allowed) {
+        res.status(429).json({
+          error: `Email hanya dapat diubah setiap 1x24 jam. Anda dapat mengganti email kembali dalam ${formatRemainingCooldown(cooldown.remainingMs)}.`,
+          nextAvailableAt: cooldown.nextAvailableAt
+        });
+        return;
+      }
+      const duplicateUser = state.users.find(
+        (u) => u.id !== ctx.user.id && u.email.toLowerCase() === cleanEmail
+      );
+      const adminEmail = store.getAdminPublicUser().email.toLowerCase();
+      const collidesWithAdmin = ctx.user.role !== "admin" && cleanEmail === adminEmail;
+      if (duplicateUser || collidesWithAdmin) {
+        res.status(409).json({ error: "Alamat email tersebut sudah digunakan oleh akun lain." });
+        return;
+      }
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (ctx.user.role === "admin") {
+      const baseAdmin = store.getAdminPublicUser();
+      state.adminProfile = {
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        address: cleanAddress,
+        avatarUrl: typeof avatarUrl === "string" ? avatarUrl.trim() || void 0 : baseAdmin.avatarUrl,
+        emailUpdatedAt: isEmailChanging ? now : baseAdmin.emailUpdatedAt,
+        createdAt: baseAdmin.createdAt
+      };
+      if (isEmailChanging && state.adminCredential) {
+        state.adminCredential.email = cleanEmail;
+      }
+      store.save();
+      res.json({ user: store.getAdminPublicUser() });
+      return;
+    }
+    const user = state.users.find((u) => u.id === ctx.user.id);
+    if (!user) {
+      res.status(404).json({ error: "Akun pengguna tidak ditemukan." });
+      return;
+    }
+    user.name = cleanName;
+    user.phone = cleanPhone;
+    user.address = cleanAddress;
+    if (typeof avatarUrl === "string") {
+      user.avatarUrl = avatarUrl.trim() || void 0;
+    }
+    if (isEmailChanging) {
+      user.email = cleanEmail;
+      user.emailUpdatedAt = now;
+    }
+    let provider;
+    if (user.role === "provider") {
+      provider = state.providers.find((p) => p.userId === user.id);
+      if (provider) {
+        provider.displayName = cleanName;
+        if (typeof avatarUrl === "string") {
+          provider.avatarUrl = avatarUrl.trim() || "/src/assets/images/provider_portrait_regina_1796803096807.jpg";
+        }
+        provider.updatedAt = now;
+      }
+    }
+    store.save();
+    res.json({ user: store.toPublicUser(user), provider });
+  });
+  app.post("/api/auth/forgot-password/request", (req, res) => {
+    const { email } = req.body ?? {};
+    const normalizedEmail = String(email ?? "").trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!normalizedEmail || !emailRegex.test(normalizedEmail)) {
+      res.status(400).json({ error: "Masukkan alamat email akun yang valid." });
+      return;
+    }
+    const state = store.getState();
+    const adminUser = store.getAdminPublicUser();
+    const matchesAdmin = normalizedEmail === adminUser.email.toLowerCase() || !state.adminProfile?.email && !state.adminCredential?.email && normalizedEmail === "admin@homeexa.id";
+    let targetType = "user";
+    let userId = "";
+    let role = "customer";
+    let resolvedEmail = normalizedEmail;
+    if (matchesAdmin) {
+      const envAdminPass = process.env.ADMIN_PASSCODE?.trim();
+      if (!state.adminCredential && !(envAdminPass && envAdminPass.length > 0)) {
+        res.status(403).json({
+          error: "Akun Admin belum diklaim. Gunakan tab Setup Admin untuk membuat kata sandi Admin pertama kali."
+        });
+        return;
+      }
+      targetType = "admin";
+      userId = "admin-root";
+      role = "admin";
+      resolvedEmail = adminUser.email.toLowerCase();
+    } else {
+      const user = state.users.find((u) => u.email.toLowerCase() === normalizedEmail);
+      if (!user) {
+        res.status(404).json({ error: "Email akun tidak ditemukan di sistem HomeExa." });
+        return;
+      }
+      if (user.role === "customer" && user.customerStatus === "suspended") {
+        res.status(403).json({ error: "Akun Customer sedang dinonaktifkan oleh Admin." });
+        return;
+      }
+      targetType = "user";
+      userId = user.id;
+      role = user.role;
+      resolvedEmail = user.email.toLowerCase();
+    }
+    const verificationCode = String(crypto2.randomInt(1e5, 1e6));
+    const { hash, salt } = hashSecret(verificationCode);
+    passwordResetChallenges.set(resolvedEmail, {
+      targetType,
+      userId,
+      role,
+      email: resolvedEmail,
+      codeHash: hash,
+      codeSalt: salt,
+      expiresAt: Date.now() + 10 * 60 * 1e3,
+      attempts: 0
+    });
+    res.json({
+      ok: true,
+      role,
+      email: resolvedEmail,
+      maskedEmail: maskEmailAddress(resolvedEmail),
+      previewCode: verificationCode,
+      expiresInMinutes: 10
+    });
+  });
+  app.post("/api/auth/forgot-password/reset", (req, res) => {
+    const { email, code, newPassword, confirmPassword } = req.body ?? {};
+    const normalizedEmail = String(email ?? "").trim().toLowerCase();
+    const cleanCode = String(code ?? "").trim();
+    const cleanPassword = String(newPassword ?? "");
+    const cleanConfirm = String(confirmPassword ?? "");
+    if (!normalizedEmail || !cleanCode) {
+      res.status(400).json({ error: "Email dan kode verifikasi wajib diisi." });
+      return;
+    }
+    if (cleanPassword.length < 6) {
+      res.status(400).json({ error: "Password baru minimal 6 karakter." });
+      return;
+    }
+    if (cleanPassword !== cleanConfirm) {
+      res.status(400).json({ error: "Konfirmasi password baru tidak cocok." });
+      return;
+    }
+    const challenge = passwordResetChallenges.get(normalizedEmail);
+    if (!challenge) {
+      res.status(400).json({
+        error: "Permintaan reset password tidak ditemukan. Silakan minta kode verifikasi baru."
+      });
+      return;
+    }
+    if (Date.now() > challenge.expiresAt) {
+      passwordResetChallenges.delete(normalizedEmail);
+      res.status(400).json({
+        error: "Kode verifikasi telah kedaluwarsa. Silakan minta kode baru."
+      });
+      return;
+    }
+    if (!verifySecret(cleanCode, challenge.codeHash, challenge.codeSalt)) {
+      challenge.attempts += 1;
+      if (challenge.attempts >= 5) {
+        passwordResetChallenges.delete(normalizedEmail);
+        res.status(429).json({
+          error: "Terlalu banyak percobaan salah. Silakan minta kode verifikasi baru."
+        });
+        return;
+      }
+      res.status(400).json({ error: "Kode verifikasi 6 digit tidak sesuai." });
+      return;
+    }
+    const state = store.getState();
+    const { hash, salt } = hashSecret(cleanPassword);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (challenge.targetType === "admin") {
+      const adminUser = store.getAdminPublicUser();
+      state.adminCredential = {
+        email: adminUser.email,
+        passwordHash: hash,
+        passwordSalt: salt,
+        claimedAt: state.adminCredential?.claimedAt ?? now,
+        passwordUpdatedViaReset: true
+      };
+      store.revokeUserSessions("admin-root");
+    } else {
+      const user = state.users.find((u) => u.id === challenge.userId);
+      if (!user) {
+        passwordResetChallenges.delete(normalizedEmail);
+        res.status(404).json({ error: "Akun pengguna tidak ditemukan." });
+        return;
+      }
+      user.passwordHash = hash;
+      user.passwordSalt = salt;
+      store.revokeUserSessions(user.id);
+    }
+    passwordResetChallenges.delete(normalizedEmail);
+    store.save();
+    res.json({
+      ok: true,
+      role: challenge.role,
+      email: challenge.email,
+      message: "Password berhasil diubah. Silakan masuk menggunakan password baru Anda."
+    });
   });
   app.post("/api/notifications/read", (req, res) => {
     const ctx = getAuthenticatedContext(req);
@@ -1025,6 +1373,7 @@ async function startServer() {
       timeSlot,
       hours,
       address,
+      locationCoords,
       notes,
       selectedAddOnIds,
       paymentMethod
@@ -1056,6 +1405,7 @@ async function startServer() {
     const selectedAddOns = service.addOns.filter((a) => addOnIdList.includes(a.id));
     const safeHours = Math.max(1, Math.min(8, Number(hours) || service.durationHours || 2));
     const breakdown = calculateBookingTotal(service.price, safeHours, selectedAddOns);
+    const safeCoords = sanitizeLocationCoords(locationCoords);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const order = {
       id: `HX-${(/* @__PURE__ */ new Date()).getFullYear()}-${Math.floor(1e3 + Math.random() * 9e3)}`,
@@ -1072,6 +1422,7 @@ async function startServer() {
       timeSlot: String(timeSlot),
       hours: safeHours,
       address: String(address).trim(),
+      ...safeCoords ? { locationCoords: safeCoords } : {},
       notes: String(notes ?? "").trim(),
       selectedAddOns,
       baseSubtotal: breakdown.baseSubtotal,
@@ -1562,6 +1913,86 @@ async function startServer() {
     }
     store.save();
     res.json({ provider });
+  });
+  app.get("/api/maps/reverse-geocode", async (req, res) => {
+    const coords = sanitizeLocationCoords({
+      lat: req.query.lat,
+      lng: req.query.lng
+    });
+    if (!coords) {
+      res.status(400).json({ error: "Koordinat lokasi tidak valid." });
+      return;
+    }
+    const mapsKey = process.env.VITE_GOOGLE_MAPS_API_KEY?.trim() || process.env.GOOGLE_MAPS_API_KEY?.trim();
+    if (!mapsKey) {
+      res.status(503).json({
+        error: "Layanan konversi alamat Google Maps belum dikonfigurasi."
+      });
+      return;
+    }
+    try {
+      const v4Url = new URL("https://geocode.googleapis.com/v4/geocode/location");
+      v4Url.searchParams.set("location.latitude", String(coords.lat));
+      v4Url.searchParams.set("location.longitude", String(coords.lng));
+      v4Url.searchParams.set("languageCode", "id");
+      const v4Res = await fetch(v4Url.toString(), {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": mapsKey,
+          "X-Goog-FieldMask": "results.placeId,results.formattedAddress,results.addressComponents,plusCode",
+          "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio"
+        }
+      });
+      const v4Body = await v4Res.json().catch(() => null);
+      if (v4Res.status === 429 || v4Body?.error?.status === "RESOURCE_EXHAUSTED") {
+        res.status(429).json({
+          error: "Kuota Google Maps Platform telah tercapai.",
+          status: "RESOURCE_EXHAUSTED"
+        });
+        return;
+      }
+      if (v4Res.ok && v4Body) {
+        const parsed = parseReverseGeocodePayload(v4Body);
+        res.json({
+          formattedAddress: parsed.formattedAddress,
+          placeId: parsed.placeId,
+          coords
+        });
+        return;
+      }
+      const v3Url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+      v3Url.searchParams.set("latlng", `${coords.lat},${coords.lng}`);
+      v3Url.searchParams.set("language", "id");
+      v3Url.searchParams.set("key", mapsKey);
+      const v3Res = await fetch(v3Url.toString());
+      const v3Body = await v3Res.json().catch(() => null);
+      if (v3Res.status === 429 || v3Body?.status === "OVER_QUERY_LIMIT" || v3Body?.status === "RESOURCE_EXHAUSTED") {
+        res.status(429).json({
+          error: "Kuota Google Maps Platform telah tercapai.",
+          status: "RESOURCE_EXHAUSTED"
+        });
+        return;
+      }
+      if (!v3Res.ok || !v3Body) {
+        res.status(502).json({
+          error: "Gagal mengambil alamat dari Google Maps. Anda tetap dapat mengetik alamat secara manual.",
+          coords
+        });
+        return;
+      }
+      const parsedFallback = parseReverseGeocodePayload(v3Body);
+      res.json({
+        formattedAddress: parsedFallback.formattedAddress,
+        placeId: parsedFallback.placeId,
+        coords
+      });
+    } catch {
+      res.status(502).json({
+        error: "Koneksi ke layanan Google Maps terputus. Silakan lengkapi alamat secara manual.",
+        coords
+      });
+    }
   });
   app.post("/api/recommendation", async (req, res) => {
     const apiKey = process.env.GEMINI_API_KEY?.trim();

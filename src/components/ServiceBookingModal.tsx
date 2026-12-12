@@ -6,13 +6,17 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  FileCheck2,
+  Loader2,
   MapPin,
   Minus,
+  Navigation,
   Plus,
   Star,
   UserCheck,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import type {
   BookingOrder,
@@ -22,7 +26,14 @@ import type {
   TimePeriod,
 } from "../types/marketplace";
 import { apiRequest } from "../utils/apiClient";
-import { calculateBookingTotal, formatIDR } from "../utils/marketplaceRules";
+import {
+  calculateBookingTotal,
+  formatCoordinatesLabel,
+  formatIDR,
+  validateBookingDraft,
+  type LocationCoords,
+} from "../utils/marketplaceRules";
+import { GoogleMapsAddressPicker } from "./GoogleMapsAddressPicker";
 import { SafeImage } from "./SafeImage";
 
 interface ServiceBookingModalProps {
@@ -65,7 +76,17 @@ function buildUpcomingDates(): Array<{ iso: string; dayShort: string; dayNum: st
   return list;
 }
 
-export function ServiceBookingModal({
+export function ServiceBookingModal(props: ServiceBookingModalProps) {
+  return (
+    <AnimatePresence>
+      {props.service && (
+        <ServiceBookingModalContent key={props.service.id} {...props} service={props.service} />
+      )}
+    </AnimatePresence>
+  );
+}
+
+function ServiceBookingModalContent({
   service,
   providers,
   currentUser,
@@ -73,7 +94,7 @@ export function ServiceBookingModal({
   onClose,
   onRequireAuth,
   onOrderCompletedPayment,
-}: ServiceBookingModalProps) {
+}: Omit<ServiceBookingModalProps, "service"> & { service: MarketplaceService }) {
   const upcomingDates = useMemo(() => buildUpcomingDates(), []);
 
   const [step, setStep] = useState<"detail" | "booking" | "payment">("detail");
@@ -82,8 +103,11 @@ export function ServiceBookingModal({
   const [selectedDate, setSelectedDate] = useState<string>(upcomingDates[0]?.iso ?? "2026-12-10");
   const [timePeriod, setTimePeriod] = useState<TimePeriod>("Morning");
   const [timeSlot, setTimeSlot] = useState<string>("08:00 am");
-  const [hours, setHours] = useState<number>(service?.durationHours ?? 2);
+  const [hours, setHours] = useState<number>(service.durationHours ?? 2);
   const [address, setAddress] = useState<string>(currentUser?.address ?? "");
+  const [locationCoords, setLocationCoords] = useState<LocationCoords | null>(null);
+  const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);
+  const [isOrderPreviewOpen, setIsOrderPreviewOpen] = useState(false);
   const [notes, setNotes] = useState<string>("");
   const [paymentMethod, setPaymentMethod] = useState<string>(PAYMENT_METHODS[0]);
 
@@ -92,8 +116,6 @@ export function ServiceBookingModal({
   const [error, setError] = useState<string | null>(null);
   const [paymentFailedMsg, setPaymentFailedMsg] = useState<string | null>(null);
 
-  if (!service) return null;
-
   const matchingProviders = providers.filter(
     (p) => p.verificationStatus === "approved" && p.available,
   );
@@ -101,6 +123,8 @@ export function ServiceBookingModal({
     ...matchingProviders.filter((p) => p.categoryId === service.categoryId),
     ...matchingProviders.filter((p) => p.categoryId !== service.categoryId),
   ];
+
+  const selectedProvider = sortedProviders.find((p) => p.id === selectedProviderId) ?? null;
 
   const selectedAddOns = service.addOns.filter((a) => selectedAddOnIds.includes(a.id));
   const breakdown = calculateBookingTotal(service.price, hours, selectedAddOns);
@@ -116,7 +140,7 @@ export function ServiceBookingModal({
     setTimeSlot(TIME_SLOTS_BY_PERIOD[period][0]);
   };
 
-  const handleConfirmBooking = async () => {
+  const handleRequestOrderPreview = () => {
     setError(null);
     if (!currentUser || !authToken) {
       onRequireAuth();
@@ -126,8 +150,40 @@ export function ServiceBookingModal({
       setError("Hanya akun Customer yang dapat membuat pesanan. Silakan masuk dengan akun Customer.");
       return;
     }
-    if (!address.trim() || address.trim().length < 6) {
-      setError("Mohon lengkapi alamat kunjungan minimal 6 karakter.");
+    const draftErrors = validateBookingDraft({
+      bookingDate: selectedDate,
+      timeSlot,
+      address,
+      hours,
+    });
+    if (draftErrors.length > 0) {
+      setError(draftErrors[0]);
+      return;
+    }
+    setIsOrderPreviewOpen(true);
+  };
+
+  const handleConfirmBooking = async () => {
+    setError(null);
+    if (!currentUser || !authToken) {
+      setIsOrderPreviewOpen(false);
+      onRequireAuth();
+      return;
+    }
+    if (currentUser.role !== "customer") {
+      setIsOrderPreviewOpen(false);
+      setError("Hanya akun Customer yang dapat membuat pesanan. Silakan masuk dengan akun Customer.");
+      return;
+    }
+    const draftErrors = validateBookingDraft({
+      bookingDate: selectedDate,
+      timeSlot,
+      address,
+      hours,
+    });
+    if (draftErrors.length > 0) {
+      setIsOrderPreviewOpen(false);
+      setError(draftErrors[0]);
       return;
     }
 
@@ -144,6 +200,7 @@ export function ServiceBookingModal({
           timeSlot,
           hours,
           address: address.trim(),
+          ...(locationCoords ? { locationCoords } : {}),
           notes: notes.trim(),
           selectedAddOnIds,
           paymentMethod,
@@ -151,8 +208,10 @@ export function ServiceBookingModal({
       });
       setCreatedOrder(res.order);
       setPaymentFailedMsg(null);
+      setIsOrderPreviewOpen(false);
       setStep("payment");
     } catch (err) {
+      setIsOrderPreviewOpen(false);
       setError(err instanceof Error ? err.message : "Gagal membuat pesanan.");
     } finally {
       setLoading(false);
@@ -187,13 +246,26 @@ export function ServiceBookingModal({
   };
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22, ease: "easeOut" }}
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="booking-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-[#fcfdff] shadow-2xl sm:rounded-3xl">
+      <motion.div
+        initial={{ opacity: 0, y: 24, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 18, scale: 0.96 }}
+        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+        className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-[#fcfdff] shadow-2xl sm:rounded-3xl"
+      >
         {/* Top Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-[#E5F8FF] to-[#F6FCFF] px-5 py-4">
           <div className="flex items-center gap-3">
@@ -229,7 +301,7 @@ export function ServiceBookingModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
+        <div data-lenis-prevent className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
           {error && (
             <div
               role="alert"
@@ -240,8 +312,16 @@ export function ServiceBookingModal({
             </div>
           )}
 
-          {step === "detail" && (
-            <>
+          <AnimatePresence mode="wait">
+            {step === "detail" && (
+              <motion.div
+                key="step-detail"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className="space-y-6"
+              >
               <div className="relative h-52 w-full overflow-hidden rounded-2xl bg-slate-100 sm:h-64">
                 <SafeImage
                   src={service.image}
@@ -314,11 +394,18 @@ export function ServiceBookingModal({
                   </div>
                 </div>
               )}
-            </>
-          )}
+              </motion.div>
+            )}
 
-          {step === "booking" && (
-            <>
+            {step === "booking" && (
+              <motion.div
+                key="step-booking"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className="space-y-6"
+              >
               {/* Horizontal Date Scroller matching Reference UI */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -488,13 +575,28 @@ export function ServiceBookingModal({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label
-                    htmlFor="booking-address"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700"
-                  >
-                    <MapPin className="h-3.5 w-3.5 text-[#0099D6]" />
-                    Alamat Kunjungan Lengkap
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="booking-address"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700"
+                    >
+                      <MapPin className="h-3.5 w-3.5 text-[#0099D6]" />
+                      Alamat Kunjungan Lengkap
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setIsMapPickerOpen((prev) => !prev)}
+                      aria-expanded={isMapPickerOpen}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                        isMapPickerOpen
+                          ? "bg-[#00b4f0] text-[#020618]"
+                          : "border border-[#6cddff] bg-[#ECF9FF] text-[#0077AA] hover:bg-[#D8F3FF]"
+                      }`}
+                    >
+                      <Navigation className="h-3 w-3" />
+                      <span>{isMapPickerOpen ? "Tutup Google Maps" : "Ambil Lokasi Google Maps"}</span>
+                    </button>
+                  </div>
                   <input
                     id="booking-address"
                     type="text"
@@ -504,8 +606,45 @@ export function ServiceBookingModal({
                     placeholder="Contoh: Apartemen Sudirman Suites Tower B No. 18"
                     className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#00B4F0] focus:outline-none"
                   />
+                  {locationCoords && (
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                      <span className="inline-flex items-center gap-1 font-medium text-[#008AC4]">
+                        <MapPin className="h-3 w-3" />
+                        Pin Google Maps: {formatCoordinatesLabel(locationCoords)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setLocationCoords(null)}
+                        className="font-semibold text-slate-500 hover:text-slate-900"
+                      >
+                        Hapus Pin
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
+
+              <AnimatePresence initial={false}>
+                {isMapPickerOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.24, ease: "easeOut" }}
+                    className="overflow-hidden"
+                  >
+                    <GoogleMapsAddressPicker
+                      initialAddress={address}
+                      initialCoords={locationCoords}
+                      onSelectLocation={({ address: nextAddress, coords }) => {
+                        setAddress(nextAddress);
+                        setLocationCoords(coords);
+                      }}
+                      onClose={() => setIsMapPickerOpen(false)}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <div>
                 <label htmlFor="booking-notes" className="block text-xs font-semibold text-slate-700">
@@ -550,11 +689,18 @@ export function ServiceBookingModal({
                   <span className="tabular-nums">{formatIDR(breakdown.totalAmount)}</span>
                 </div>
               </div>
-            </>
-          )}
+              </motion.div>
+            )}
 
-          {step === "payment" && createdOrder && (
-            <div className="space-y-5">
+            {step === "payment" && createdOrder && (
+              <motion.div
+                key="step-payment"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className="space-y-5"
+              >
               <div className="rounded-2xl border border-[#6cddff] bg-[#F2FBFF] p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-600">Nomor Pesanan</span>
@@ -569,6 +715,11 @@ export function ServiceBookingModal({
                   {createdOrder.bookingDate} · {createdOrder.timeSlot} ({createdOrder.timePeriod}) ·{" "}
                   {createdOrder.address}
                 </p>
+                {createdOrder.locationCoords && (
+                  <p className="mt-1 font-mono text-[11px] text-[#008AC4] tabular-nums">
+                    Pin Peta: {formatCoordinatesLabel(createdOrder.locationCoords)}
+                  </p>
+                )}
                 <p className="mt-3 text-lg font-extrabold text-slate-950 tabular-nums">
                   {formatIDR(createdOrder.totalAmount)}
                 </p>
@@ -633,8 +784,9 @@ export function ServiceBookingModal({
                   Simulasi Gagal Bayar
                 </button>
               </div>
-            </div>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Bottom Sticky Action Bar matching Reference UI */}
@@ -668,8 +820,12 @@ export function ServiceBookingModal({
               <button
                 type="button"
                 disabled={loading}
-                onClick={() => void handleConfirmBooking()}
-                className="rounded-xl bg-[#00B4F0] px-6 py-3 text-sm font-bold text-slate-950 transition-colors hover:bg-[#38C9FF] disabled:opacity-60"
+                onClick={handleRequestOrderPreview}
+                className={`rounded-xl px-6 py-3 text-sm font-bold transition-colors disabled:opacity-60 ${
+                  currentUser
+                    ? "bg-[#00B4F0] text-slate-950 hover:bg-[#38C9FF]"
+                    : "bg-[#01c3ff] text-[#2e282b] hover:bg-[#33d0ff]"
+                }`}
               >
                 {currentUser
                   ? loading
@@ -680,7 +836,185 @@ export function ServiceBookingModal({
             )}
           </div>
         )}
-      </div>
-    </div>
+      </motion.div>
+
+      {/* Pre-Submission Order Preview & Confirmation Popup */}
+      <AnimatePresence>
+        {isOrderPreviewOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="order-preview-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !loading) {
+                setIsOrderPreviewOpen(false);
+              }
+            }}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 14, scale: 0.96 }}
+              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-[#E5F8FF] to-[#F7FCFF] px-5 py-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00b4f0] text-[#020618]">
+                    <FileCheck2 className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 id="order-preview-title" className="text-sm font-bold text-slate-950">
+                      Preview &amp; Konfirmasi Pesanan
+                    </h3>
+                    <p className="text-[11px] text-slate-600">
+                      Periksa kembali detail pesanan sebelum dikirim ke penyedia jasa.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setIsOrderPreviewOpen(false)}
+                  aria-label="Tutup preview pesanan"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-600 shadow-xs hover:text-slate-950 disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div data-lenis-prevent className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+                <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-[#F8FCFF] p-3.5">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                    <SafeImage
+                      src={service.image}
+                      alt={service.name}
+                      fallbackTitle={service.name}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-bold text-[#008AC4]">Layanan Dipilih</p>
+                    <p className="truncate text-sm font-bold text-slate-950">{service.name}</p>
+                    <p className="mt-0.5 text-slate-600 tabular-nums">
+                      Durasi: {hours} {service.unit} · {formatIDR(service.price)}/{service.unit}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                  <div className="flex items-start justify-between gap-4 px-4 py-3">
+                    <span className="text-slate-500">Penyedia Jasa</span>
+                    <span className="text-right font-bold text-slate-950">
+                      {selectedProvider
+                        ? `${selectedProvider.displayName} (★ ${selectedProvider.rating.toFixed(1)})`
+                        : "Anyone · Penugasan Tercepat"}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-4 px-4 py-3">
+                    <span className="text-slate-500">Jadwal Kunjungan</span>
+                    <span className="text-right font-bold text-slate-950 tabular-nums">
+                      {selectedDate} · {timeSlot} ({timePeriod})
+                    </span>
+                  </div>
+                  <div className="px-4 py-3">
+                    <span className="block text-slate-500">Alamat Kunjungan</span>
+                    <p className="mt-1 font-semibold leading-relaxed text-slate-950">
+                      {address.trim()}
+                    </p>
+                    {locationCoords && (
+                      <p className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] text-[#008AC4] tabular-nums">
+                        <MapPin className="h-3 w-3" />
+                        Pin Google Maps: {formatCoordinatesLabel(locationCoords)}
+                      </p>
+                    )}
+                  </div>
+                  <div className="px-4 py-3">
+                    <span className="block text-slate-500">Catatan Khusus</span>
+                    <p className="mt-1 font-medium text-slate-800">
+                      {notes.trim() || "Tidak ada catatan khusus"}
+                    </p>
+                  </div>
+                  {selectedAddOns.length > 0 && (
+                    <div className="px-4 py-3">
+                      <span className="block text-slate-500">Layanan Tambahan</span>
+                      <ul className="mt-1.5 space-y-1">
+                        {selectedAddOns.map((addon) => (
+                          <li key={addon.id} className="flex justify-between font-medium text-slate-800">
+                            <span>+ {addon.name}</span>
+                            <span className="tabular-nums">{formatIDR(addon.price)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 rounded-2xl border border-[#6cddff]/80 bg-[#F2FBFF] p-4">
+                  <div className="flex justify-between text-slate-600">
+                    <span>Subtotal Layanan ({hours} {service.unit})</span>
+                    <span className="font-semibold text-slate-900 tabular-nums">
+                      {formatIDR(breakdown.baseSubtotal)}
+                    </span>
+                  </div>
+                  {breakdown.addOnsSubtotal > 0 && (
+                    <div className="flex justify-between text-slate-600">
+                      <span>Subtotal Layanan Tambahan</span>
+                      <span className="font-semibold text-slate-900 tabular-nums">
+                        {formatIDR(breakdown.addOnsSubtotal)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-slate-600">
+                    <span>Biaya Layanan Platform (5%)</span>
+                    <span className="font-semibold text-slate-900 tabular-nums">
+                      {formatIDR(breakdown.platformFee)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-[#BDEFFF] pt-2 text-sm font-extrabold text-slate-950">
+                    <span>Total Pembayaran</span>
+                    <span className="tabular-nums">{formatIDR(breakdown.totalAmount)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-white px-5 py-4 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setIsOrderPreviewOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Ubah Pesanan
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void handleConfirmBooking()}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#00b4f0] px-5 py-2.5 text-xs font-bold text-[#020618] shadow-xs transition-colors hover:bg-[#38C9FF] disabled:opacity-60"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Mengirim Pesanan...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>Konfirmasi &amp; Kirim ke Provider</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }

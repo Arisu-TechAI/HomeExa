@@ -5,10 +5,12 @@ import {
   ClipboardList,
   Clock,
   FileText,
+  MessageSquare,
   Plus,
   Upload,
   UserCog,
 } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import type {
   BookingOrder,
@@ -18,7 +20,9 @@ import type {
   ServiceCategory,
 } from "../types/marketplace";
 import { apiRequest } from "../utils/apiClient";
+import { prepareDocumentUpload } from "../utils/fileUpload";
 import { formatIDR, getOrderStatusLabel } from "../utils/marketplaceRules";
+import { ProviderAdminChatPanel } from "./ProviderAdminChatPanel";
 
 interface ProviderWorkspaceProps {
   authToken: string;
@@ -31,11 +35,13 @@ interface ProviderDashboardPayload {
   services: MarketplaceService[];
   categories: ServiceCategory[];
   notifications: OrderNotification[];
+  chatCount?: number;
 }
 
 export function ProviderWorkspace({ authToken, onProviderUpdated }: ProviderWorkspaceProps) {
   const [data, setData] = useState<ProviderDashboardPayload | null>(null);
-  const [tab, setTab] = useState<"orders" | "services" | "profile">("orders");
+  const [tab, setTab] = useState<"orders" | "services" | "profile" | "chat">("orders");
+  const [showChatModal, setShowChatModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -104,16 +110,18 @@ export function ProviderWorkspace({ authToken, onProviderUpdated }: ProviderWork
     void loadDashboard();
   }, [authToken]);
 
-  const handleRevisionFile = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleRevisionFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setRevDocName(file.name);
-    setRevDocType(file.type || "application/pdf");
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setRevDocPreview(reader.result);
-    };
-    reader.readAsDataURL(file);
+    setError(null);
+    try {
+      const prepared = await prepareDocumentUpload(file);
+      setRevDocName(prepared.name);
+      setRevDocType(prepared.type);
+      setRevDocPreview(prepared.preview);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memproses file dokumen.");
+    }
   };
 
   const handleResubmitVerification = async (e: FormEvent) => {
@@ -252,7 +260,33 @@ export function ProviderWorkspace({ authToken, onProviderUpdated }: ProviderWork
             <span className="font-mono text-xs">{provider.documentName}</span> sedang diperiksa oleh
             tim Admin HomeExa. Akun akan aktif segera setelah disetujui.
           </p>
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowChatModal(true)}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#00b4f0] px-5 py-2.5 text-xs font-bold text-[#020618] shadow-xs transition-all duration-200 ease-out hover:bg-[#38C9FF] active:scale-95"
+            >
+              <MessageSquare className="h-4 w-4" />
+              <span>
+                Chat Pribadi dengan Admin
+                {(data.chatCount ?? 0) > 0 ? ` (${data.chatCount})` : ""}
+              </span>
+            </button>
+          </div>
         </div>
+
+        <AnimatePresence>
+          {showChatModal && (
+            <ProviderAdminChatPanel
+              authToken={authToken}
+              providerId={provider.id}
+              viewerRole="provider"
+              variant="modal"
+              onClose={() => setShowChatModal(false)}
+              onMessageSent={() => void loadDashboard()}
+            />
+          )}
+        </AnimatePresence>
       </section>
     );
   }
@@ -262,14 +296,27 @@ export function ProviderWorkspace({ authToken, onProviderUpdated }: ProviderWork
     return (
       <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <div className="rounded-3xl border border-red-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex items-start gap-3 rounded-2xl bg-red-50 p-4 text-sm text-red-900">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-            <div>
-              <h2 className="font-bold">Pendaftaran Ditolak / Perlu Perbaikan Data</h2>
-              <p className="mt-1 text-xs">
-                Catatan Admin: {provider.rejectionReason || "Silakan lengkapi dokumen dan data keahlian Anda."}
-              </p>
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl bg-red-50 p-4 text-sm text-red-900">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+              <div>
+                <h2 className="font-bold">Pendaftaran Ditolak / Perlu Perbaikan Data</h2>
+                <p className="mt-1 text-xs">
+                  Catatan Admin: {provider.rejectionReason || "Silakan lengkapi dokumen dan data keahlian Anda."}
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowChatModal(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#00b4f0] px-4 py-2 text-xs font-bold text-[#020618] transition-all hover:bg-[#38C9FF]"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>
+                Chat Pribadi Admin
+                {(data.chatCount ?? 0) > 0 ? ` (${data.chatCount})` : ""}
+              </span>
+            </button>
           </div>
 
           <form onSubmit={handleResubmitVerification} className="mt-6 space-y-4">
@@ -359,7 +406,7 @@ export function ProviderWorkspace({ authToken, onProviderUpdated }: ProviderWork
                   id="rev-doc"
                   type="file"
                   accept="image/*,.pdf"
-                  onChange={handleRevisionFile}
+                  onChange={(e) => void handleRevisionFile(e)}
                   className="sr-only"
                 />
               </label>
@@ -373,6 +420,19 @@ export function ProviderWorkspace({ authToken, onProviderUpdated }: ProviderWork
             </button>
           </form>
         </div>
+
+        <AnimatePresence>
+          {showChatModal && (
+            <ProviderAdminChatPanel
+              authToken={authToken}
+              providerId={provider.id}
+              viewerRole="provider"
+              variant="modal"
+              onClose={() => setShowChatModal(false)}
+              onMessageSent={() => void loadDashboard()}
+            />
+          )}
+        </AnimatePresence>
       </section>
     );
   }
@@ -433,6 +493,16 @@ export function ProviderWorkspace({ authToken, onProviderUpdated }: ProviderWork
           >
             <UserCog className="h-3.5 w-3.5" />
             Kelola Profil Jasa
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("chat")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
+              tab === "chat" ? "bg-[#00b4f0] text-[#020618] shadow-xs" : "text-slate-600 hover:text-slate-950"
+            }`}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            Chat Admin{(data.chatCount ?? 0) > 0 ? ` (${data.chatCount})` : ""}
           </button>
         </div>
       </div>
@@ -750,6 +820,18 @@ export function ProviderWorkspace({ authToken, onProviderUpdated }: ProviderWork
             Simpan Perubahan Profil
           </button>
         </form>
+      )}
+
+      {tab === "chat" && (
+        <div className="mt-6">
+          <ProviderAdminChatPanel
+            authToken={authToken}
+            providerId={provider.id}
+            viewerRole="provider"
+            variant="inline"
+            onMessageSent={() => void loadDashboard()}
+          />
+        </div>
       )}
     </section>
   );

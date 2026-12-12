@@ -13,7 +13,7 @@ export function BrandLogo({ variant = "dark", size = "md" }: BrandLogoProps) {
   return (
     <span className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 select-none">
       <span
-        className={`${boxSize} relative inline-flex items-center justify-center rounded-xl bg-slate-950 shadow-sm ring-1 ring-[#6cddff]/40`}
+        className={`${boxSize} relative inline-flex items-center justify-center rounded-xl bg-[#6cddff] shadow-sm ring-1 ring-[#0099D6]/25`}
         aria-hidden="true"
       >
         <svg
@@ -24,13 +24,13 @@ export function BrandLogo({ variant = "dark", size = "md" }: BrandLogoProps) {
         >
           <path
             d="M18 3L31 10.5V25.5L18 33L5 25.5V10.5L18 3Z"
-            stroke="#6cddff"
+            stroke="#DAF6F6"
             strokeWidth="2.4"
             strokeLinejoin="round"
           />
           <path
             d="M11.5 18.5L18 12.5L24.5 18.5V25H20.5V20.5H15.5V25H11.5V18.5Z"
-            fill="#6cddff"
+            fill="#DAF6F6"
           />
         </svg>
       </span>

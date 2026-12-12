@@ -5,10 +5,12 @@ import {
   FileCheck2,
   FolderKanban,
   Layers,
+  MessageSquare,
   ShieldCheck,
   Users,
   XCircle,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type FormEvent } from "react";
 import type {
   AdminReportSummary,
@@ -19,7 +21,13 @@ import type {
   ServiceCategory,
 } from "../types/marketplace";
 import { apiRequest } from "../utils/apiClient";
-import { formatIDR, getOrderStatusLabel } from "../utils/marketplaceRules";
+import {
+  filterProvidersByVerification,
+  formatIDR,
+  getOrderStatusLabel,
+  type ProviderVerificationFilter,
+} from "../utils/marketplaceRules";
+import { ProviderAdminChatPanel } from "./ProviderAdminChatPanel";
 
 interface AdminOverviewPayload {
   customers: PublicUser[];
@@ -28,6 +36,7 @@ interface AdminOverviewPayload {
   services: MarketplaceService[];
   orders: BookingOrder[];
   report: AdminReportSummary;
+  providerChatCounts?: Record<string, number>;
 }
 
 interface AdminWorkspaceProps {
@@ -46,6 +55,9 @@ export function AdminWorkspace({ authToken, onMarketplaceMutated }: AdminWorkspa
 
   const [rejectReasonByProv, setRejectReasonByProv] = useState<Record<string, string>>({});
   const [inspectedProvider, setInspectedProvider] = useState<ProviderProfile | null>(null);
+  const [verificationFilter, setVerificationFilter] =
+    useState<ProviderVerificationFilter>("all");
+  const [chatProvider, setChatProvider] = useState<ProviderProfile | null>(null);
 
   // Add category form
   const [newCatName, setNewCatName] = useState("");
@@ -147,12 +159,23 @@ export function AdminWorkspace({ authToken, onMarketplaceMutated }: AdminWorkspa
   if (loading && !data) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-12 text-center text-sm text-slate-500">
-        Memuat Konsol Admin HomeExa...
+        Memuat Dashboard Admin HomeExa...
       </div>
     );
   }
 
   if (!data) return null;
+
+  const pendingCount = data.providers.filter(
+    (p) => p.verificationStatus === "pending_verification",
+  ).length;
+  const approvedCount = data.providers.filter(
+    (p) => p.verificationStatus === "approved",
+  ).length;
+  const rejectedCount = data.providers.filter(
+    (p) => p.verificationStatus === "rejected",
+  ).length;
+  const filteredProviders = filterProvidersByVerification(data.providers, verificationFilter);
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -160,7 +183,7 @@ export function AdminWorkspace({ authToken, onMarketplaceMutated }: AdminWorkspa
         <div>
           <h2 className="inline-flex items-center gap-2 text-2xl font-bold text-slate-950">
             <ShieldCheck className="h-6 w-6 text-[#0099D6]" />
-            Konsol Admin HomeExa
+            Dashboard Admin HomeExa
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             Kelola Customer, Kategori Layanan, Pesanan, Laporan, dan Verifikasi Penyedia Jasa.
@@ -172,52 +195,102 @@ export function AdminWorkspace({ authToken, onMarketplaceMutated }: AdminWorkspa
           <button
             type="button"
             onClick={() => setMenu("provider")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
-              menu === "provider" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+            className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all duration-300 ease-out active:scale-95 active:bg-[#6cddff]/80 active:text-slate-950 ${
+              menu === "provider" ? "text-slate-950" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <FileCheck2 className="h-3.5 w-3.5" />
-            Verifikasi Provider ({data.report.pendingProviders})
+            {menu === "provider" && (
+              <motion.span
+                layoutId="admin-tab-indicator"
+                transition={{ duration: 0.28, ease: "easeOut" }}
+                className="absolute inset-0 rounded-lg bg-[#6cddff] shadow-xs"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              <FileCheck2 className="h-3.5 w-3.5" />
+              Verifikasi Provider ({data.report.pendingProviders})
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setMenu("customer")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
-              menu === "customer" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+            className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all duration-300 ease-out active:scale-95 active:bg-[#6cddff]/80 active:text-slate-950 ${
+              menu === "customer" ? "text-slate-950" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <Users className="h-3.5 w-3.5" />
-            Customer
+            {menu === "customer" && (
+              <motion.span
+                layoutId="admin-tab-indicator"
+                transition={{ duration: 0.28, ease: "easeOut" }}
+                className="absolute inset-0 rounded-lg bg-[#6cddff] shadow-xs"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              <Users className="h-3.5 w-3.5" />
+              Customer
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setMenu("layanan")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
-              menu === "layanan" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+            className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all duration-300 ease-out active:scale-95 active:bg-[#6cddff]/80 active:text-slate-950 ${
+              menu === "layanan" ? "text-slate-950" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <Layers className="h-3.5 w-3.5" />
-            Layanan
+            {menu === "layanan" && (
+              <motion.span
+                layoutId="admin-tab-indicator"
+                transition={{ duration: 0.28, ease: "easeOut" }}
+                className="absolute inset-0 rounded-lg bg-[#6cddff] shadow-xs"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              <Layers className="h-3.5 w-3.5" />
+              Layanan
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setMenu("pesanan")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
-              menu === "pesanan" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+            className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all duration-300 ease-out active:scale-95 active:bg-[#6cddff]/80 active:text-slate-950 ${
+              menu === "pesanan" ? "text-slate-950" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <ClipboardList className="h-3.5 w-3.5" />
-            Pesanan
+            {menu === "pesanan" && (
+              <motion.span
+                layoutId="admin-tab-indicator"
+                transition={{ duration: 0.28, ease: "easeOut" }}
+                className="absolute inset-0 rounded-lg bg-[#6cddff] shadow-xs"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              <ClipboardList className="h-3.5 w-3.5" />
+              Pesanan
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setMenu("laporan")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
-              menu === "laporan" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+            className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all duration-300 ease-out active:scale-95 active:bg-[#6cddff]/80 active:text-slate-950 ${
+              menu === "laporan" ? "text-slate-950" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <BarChart3 className="h-3.5 w-3.5" />
-            Laporan
+            {menu === "laporan" && (
+              <motion.span
+                layoutId="admin-tab-indicator"
+                transition={{ duration: 0.28, ease: "easeOut" }}
+                className="absolute inset-0 rounded-lg bg-[#6cddff] shadow-xs"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              <BarChart3 className="h-3.5 w-3.5" />
+              Laporan
+            </span>
           </button>
         </div>
       </div>
@@ -236,93 +309,154 @@ export function AdminWorkspace({ authToken, onMarketplaceMutated }: AdminWorkspa
       {/* Menu 1: Verifikasi Provider (Flowchart 5 branch V) */}
       {menu === "provider" && (
         <div className="mt-6 space-y-4">
-          {data.providers.map((prov) => (
-            <div
-              key={prov.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <span className="font-bold text-slate-900">{prov.displayName}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{prov.serviceArea}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">{prov.experienceYears} Thn Pengalaman</span>
-                  </div>
-                  <p className="mt-1 text-sm font-semibold text-slate-800">{prov.specialty}</p>
-                  <p className="mt-0.5 text-xs text-slate-600">{prov.bio}</p>
-                  <p className="mt-2 text-xs font-medium text-slate-700">
-                    Dokumen: <span className="font-mono">{prov.documentName}</span> · Tarif{" "}
-                    <span className="tabular-nums">{formatIDR(prov.hourlyRate)}/jam</span>
-                  </p>
-                  {prov.rejectionReason && (
-                    <p className="mt-1 text-xs font-medium text-red-700">
-                      Alasan Penolakan: {prov.rejectionReason}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-xs font-bold ${
-                      prov.verificationStatus === "approved"
-                        ? "text-emerald-700"
-                        : prov.verificationStatus === "rejected"
-                          ? "text-red-700"
-                          : "text-amber-700"
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5">
+            <span className="text-xs font-bold text-slate-700">Filter Status Akun Provider:</span>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: "all", label: `Semua (${data.providers.length})` },
+                  {
+                    id: "pending_verification",
+                    label: `Baru Mendaftar / Belum Diverifikasi (${pendingCount})`,
+                  },
+                  { id: "approved", label: `Sudah Aktif (${approvedCount})` },
+                  { id: "rejected", label: `Ditolak / Revisi (${rejectedCount})` },
+                ] as const
+              ).map((option) => {
+                const active = verificationFilter === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setVerificationFilter(option.id)}
+                    className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 ease-out active:scale-95 ${
+                      active
+                        ? "bg-[#00b4f0] text-[#020618] shadow-xs"
+                        : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#00B4F0] hover:bg-[#F2FBFF]"
                     }`}
                   >
-                    {prov.verificationStatus === "approved"
-                      ? "Terverifikasi Aktif"
-                      : prov.verificationStatus === "rejected"
-                        ? "Ditolak / Revisi"
-                        : "Menunggu Verifikasi"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setInspectedProvider(prov)}
-                    className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-800 hover:border-[#00B4F0]"
-                  >
-                    Periksa Dokumen
+                    {option.label}
                   </button>
-                </div>
-              </div>
-
-              {prov.verificationStatus === "pending_verification" && (
-                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-                  <input
-                    type="text"
-                    value={rejectReasonByProv[prov.id] ?? ""}
-                    onChange={(e) =>
-                      setRejectReasonByProv((prev) => ({
-                        ...prev,
-                        [prov.id]: e.target.value,
-                      }))
-                    }
-                    placeholder="Isi alasan penolakan / permintaan revisi jika data tidak sesuai..."
-                    className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleVerifyProvider(prov.id, "rejected")}
-                    className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    Tolak / Minta Revisi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleVerifyProvider(prov.id, "approved")}
-                    className="inline-flex items-center gap-1 rounded-xl bg-[#00B4F0] px-4 py-2 text-xs font-bold text-slate-950 hover:bg-[#38C9FF]"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Setujui & Aktifkan Akun
-                  </button>
-                </div>
-              )}
+                );
+              })}
             </div>
-          ))}
+          </div>
+
+          {filteredProviders.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              {verificationFilter === "pending_verification"
+                ? "Belum ada pendaftaran penyedia jasa baru yang menunggu verifikasi."
+                : verificationFilter === "approved"
+                  ? "Belum ada akun penyedia jasa yang berstatus aktif."
+                  : verificationFilter === "rejected"
+                    ? "Tidak ada penyedia jasa dengan status ditolak / perlu revisi."
+                    : "Belum ada data penyedia jasa."}
+            </div>
+          ) : (
+            filteredProviders.map((prov) => {
+              const chatCount = data.providerChatCounts?.[prov.id] ?? 0;
+              return (
+                <div
+                  key={prov.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <span className="font-bold text-slate-900">{prov.displayName}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{prov.serviceArea}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums">{prov.experienceYears} Thn Pengalaman</span>
+                      </div>
+                      <p className="mt-1 text-sm font-semibold text-slate-800">{prov.specialty}</p>
+                      <p className="mt-0.5 text-xs text-slate-600">{prov.bio}</p>
+                      <p className="mt-2 text-xs font-medium text-slate-700">
+                        Dokumen: <span className="font-mono">{prov.documentName}</span> · Tarif{" "}
+                        <span className="tabular-nums">{formatIDR(prov.hourlyRate)}/jam</span>
+                      </p>
+                      {prov.rejectionReason && (
+                        <p className="mt-1 text-xs font-medium text-red-700">
+                          Alasan Penolakan: {prov.rejectionReason}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`text-xs font-bold ${
+                          prov.verificationStatus === "approved"
+                            ? "text-emerald-700"
+                            : prov.verificationStatus === "rejected"
+                              ? "text-red-700"
+                              : "text-amber-700"
+                        }`}
+                      >
+                        {prov.verificationStatus === "approved"
+                          ? "Terverifikasi Aktif"
+                          : prov.verificationStatus === "rejected"
+                            ? "Ditolak / Revisi"
+                            : "Belum Diverifikasi"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setChatProvider(prov)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#6cddff] bg-[#F2FBFF] px-3.5 py-2 text-xs font-bold text-[#020618] transition-colors hover:bg-[#DCF4FF]"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5 text-[#008AC4]" />
+                        <span>Chat Pribadi</span>
+                        {chatCount > 0 && (
+                          <span className="rounded-md bg-[#00b4f0] px-1.5 py-0.5 text-[10px] font-extrabold text-[#020618] tabular-nums">
+                            {chatCount}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInspectedProvider(prov)}
+                        className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-800 hover:border-[#00B4F0]"
+                      >
+                        Periksa Dokumen
+                      </button>
+                    </div>
+                  </div>
+
+                  {prov.verificationStatus === "pending_verification" && (
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+                      <input
+                        type="text"
+                        value={rejectReasonByProv[prov.id] ?? ""}
+                        onChange={(e) =>
+                          setRejectReasonByProv((prev) => ({
+                            ...prev,
+                            [prov.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Isi alasan penolakan / permintaan revisi jika data tidak sesuai..."
+                        className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleVerifyProvider(prov.id, "rejected")}
+                        className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
+                      >
+                        <XCircle className="h-3.5 w-3.5" />
+                        Tolak / Minta Revisi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleVerifyProvider(prov.id, "approved")}
+                        className="inline-flex items-center gap-1 rounded-xl bg-[#00B4F0] px-4 py-2 text-xs font-bold text-slate-950 hover:bg-[#38C9FF]"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Setujui & Aktifkan Akun
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       )}
 
@@ -522,55 +656,97 @@ export function AdminWorkspace({ authToken, onMarketplaceMutated }: AdminWorkspa
       )}
 
       {/* Document Inspector Modal for Admin Verification */}
-      {inspectedProvider && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-slate-950">
-              Periksa Dokumen · {inspectedProvider.displayName}
-            </h3>
-            <p className="mt-1 text-xs text-slate-600">
-              File: {inspectedProvider.documentName} ({inspectedProvider.documentType})
-            </p>
-            <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              {inspectedProvider.documentPreview &&
-              inspectedProvider.documentPreview.startsWith("data:image/") ? (
-                <img
-                  src={inspectedProvider.documentPreview}
-                  alt={`Dokumen ${inspectedProvider.displayName}`}
-                  className="max-h-64 w-full rounded-xl object-contain"
-                />
-              ) : (
-                <div className="py-6 text-center text-xs text-slate-600">
-                  Dokumen pendukung terlampir ({inspectedProvider.documentName}). Data identitas
-                  dan keahlian siap diverifikasi.
-                </div>
-              )}
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setInspectedProvider(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
-              >
-                Tutup
-              </button>
-              {inspectedProvider.verificationStatus !== "approved" && (
+      <AnimatePresence>
+        {inspectedProvider && (
+          <motion.div
+            key="admin-doc-inspector-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setInspectedProvider(null);
+            }}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 18, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 14, scale: 0.96 }}
+              transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl"
+            >
+              <h3 className="text-lg font-bold text-slate-950">
+                Periksa Dokumen · {inspectedProvider.displayName}
+              </h3>
+              <p className="mt-1 text-xs text-slate-600">
+                File: {inspectedProvider.documentName} ({inspectedProvider.documentType})
+              </p>
+              <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                {inspectedProvider.documentPreview &&
+                inspectedProvider.documentPreview.startsWith("data:image/") ? (
+                  <img
+                    src={inspectedProvider.documentPreview}
+                    alt={`Dokumen ${inspectedProvider.displayName}`}
+                    className="max-h-64 w-full rounded-xl object-contain"
+                  />
+                ) : (
+                  <div className="py-6 text-center text-xs text-slate-600">
+                    Dokumen pendukung terlampir ({inspectedProvider.documentName}). Data identitas
+                    dan keahlian siap diverifikasi.
+                  </div>
+                )}
+              </div>
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => void handleVerifyProvider(inspectedProvider.id, "approved")}
-                  className="rounded-xl bg-[#00B4F0] px-4 py-2 text-xs font-bold text-slate-950"
+                  onClick={() => {
+                    const target = inspectedProvider;
+                    setInspectedProvider(null);
+                    setChatProvider(target);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#6cddff] bg-[#F2FBFF] px-4 py-2 text-xs font-bold text-[#020618] hover:bg-[#DCF4FF]"
                 >
-                  Setujui & Aktifkan
+                  <MessageSquare className="h-3.5 w-3.5 text-[#008AC4]" />
+                  Chat Penyedia
                 </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+                <button
+                  type="button"
+                  onClick={() => setInspectedProvider(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+                >
+                  Tutup
+                </button>
+                {inspectedProvider.verificationStatus !== "approved" && (
+                  <button
+                    type="button"
+                    onClick={() => void handleVerifyProvider(inspectedProvider.id, "approved")}
+                    className="rounded-xl bg-[#00B4F0] px-4 py-2 text-xs font-bold text-slate-950"
+                  >
+                    Setujui & Aktifkan
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Private Chat Modal for Admin <-> Provider */}
+      <AnimatePresence>
+        {chatProvider && (
+          <ProviderAdminChatPanel
+            authToken={authToken}
+            providerId={chatProvider.id}
+            viewerRole="admin"
+            variant="modal"
+            onClose={() => setChatProvider(null)}
+            onMessageSent={() => void loadOverview()}
+          />
+        )}
+      </AnimatePresence>
     </section>
   );
 }
