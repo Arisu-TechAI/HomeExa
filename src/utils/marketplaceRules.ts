@@ -200,7 +200,8 @@ export function filterServicesByCategoryAndQuery(
     if (!normalizedQuery) return true;
     return (
       srv.name.toLowerCase().includes(normalizedQuery) ||
-      srv.description.toLowerCase().includes(normalizedQuery)
+      srv.description.toLowerCase().includes(normalizedQuery) ||
+      (srv.location ?? "").toLowerCase().includes(normalizedQuery)
     );
   });
 }
@@ -297,6 +298,15 @@ export function isSafeAvatarUrl(value: string | undefined): boolean {
     return /^\/(?:src\/assets\/images|assets\/aistudio)\/[a-zA-Z0-9._-]+$/.test(trimmed);
   }
   return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
+}
+
+export function sanitizeImageDataUrl(value: unknown, maxLength = 1_500_000): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > maxLength) return undefined;
+  return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)
+    ? trimmed
+    : undefined;
 }
 
 export function sanitizeDocumentPreview(
@@ -420,3 +430,4 @@ export function validateProviderChatMessage(message: unknown): string | null {
   }
   return null;
 }
+

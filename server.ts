@@ -23,6 +23,7 @@ import {
   isSafeAvatarUrl,
   parseReverseGeocodePayload,
   sanitizeDocumentPreview,
+  sanitizeImageDataUrl,
   sanitizeLocationCoords,
   validateProfileUpdateInput,
   validateProviderChatMessage,
@@ -53,14 +54,67 @@ function maskEmailAddress(email: string): string {
   return `${visible}***@${domain}`;
 }
 
+const SESSION_COOKIE_NAME = "homeexa_session";
+
 function extractBearerToken(req: express.Request): string | undefined {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) return undefined;
   return authHeader.slice(7).trim();
 }
 
+function extractSessionCookie(req: express.Request): string | undefined {
+  const raw = req.headers.cookie;
+  if (!raw) return undefined;
+  const parts = raw.split(";");
+  for (const part of parts) {
+    const eqIdx = part.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    if (key === SESSION_COOKIE_NAME) {
+      return decodeURIComponent(part.slice(eqIdx + 1).trim());
+    }
+  }
+  return undefined;
+}
+
+function isHttpsRequest(req: express.Request): boolean {
+  const xfProto = String(req.headers["x-forwarded-proto"] ?? "");
+  const origin = String(req.headers.origin ?? "");
+  const referer = String(req.headers.referer ?? "");
+  return (
+    req.secure ||
+    xfProto.includes("https") ||
+    origin.startsWith("https://") ||
+    referer.startsWith("https://")
+  );
+}
+
+function setSessionCookie(req: express.Request, res: express.Response, token: string): void {
+  const isHttps = isHttpsRequest(req);
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "Path=/",
+    "HttpOnly",
+    `Max-Age=${30 * 24 * 60 * 60}`,
+    isHttps ? "SameSite=None; Secure" : "SameSite=Lax",
+  ];
+  res.setHeader("Set-Cookie", attrs.join("; "));
+}
+
+function clearSessionCookie(req: express.Request, res: express.Response): void {
+  const isHttps = isHttpsRequest(req);
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=`,
+    "Path=/",
+    "HttpOnly",
+    "Max-Age=0",
+    isHttps ? "SameSite=None; Secure" : "SameSite=Lax",
+  ];
+  res.setHeader("Set-Cookie", attrs.join("; "));
+}
+
 function getAuthenticatedContext(req: express.Request) {
-  const token = extractBearerToken(req);
+  const token = extractBearerToken(req) || extractSessionCookie(req);
   const session = store.getSession(token);
   if (!session) return null;
 
@@ -78,6 +132,7 @@ function getAuthenticatedContext(req: express.Request) {
 
 async function startServer() {
   const app = express();
+  app.set("trust proxy", 1);
   app.use(express.json({ limit: "15mb" }));
   app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 
@@ -92,6 +147,17 @@ async function startServer() {
     const activeProviders = state.providers.filter(
       (p) => p.verificationStatus === "approved",
     );
+    const providerAreaById = new Map(state.providers.map((p) => [p.id, p.serviceArea]));
+    const servicesWithLocation = state.services
+      .filter((s) => s.active)
+      .map((s) => ({
+        ...s,
+        location:
+          s.location ||
+          (s.providerId ? providerAreaById.get(s.providerId) : undefined) ||
+          "Jabodetabek",
+      }));
+
     const completedReviews = state.orders
       .filter((o) => o.status === "completed" && o.ratingGiven && o.reviewComment)
       .slice(0, 8)
@@ -101,13 +167,18 @@ async function startServer() {
         role: `${o.serviceName} · ${o.providerName}`,
         rating: o.ratingGiven ?? 5,
         quote: o.reviewComment ?? "",
+        photoUrl: o.reviewPhotoUrl,
       }));
 
     res.json({
       categories: state.categories.filter((c) => c.active),
-      services: state.services.filter((s) => s.active),
+      services: servicesWithLocation,
       providers: activeProviders,
       reviews: completedReviews,
+      galleryItems:
+        state.galleryItems && state.galleryItems.length > 0
+          ? state.galleryItems
+          : APP_CONFIG.gallery.map((g) => ({ ...g, isWorkDocumentation: false })),
       authConfig: {
         hasEnvAdminPasscode: Boolean(
           process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0,
@@ -121,6 +192,7 @@ async function startServer() {
   app.post("/api/auth/register", (req, res) => {
     const {
       role,
+      username,
       name,
       email,
       phone,
@@ -162,29 +234,44 @@ async function startServer() {
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
+    const cleanUsername = String(username ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, "");
     const state = store.getState();
     const existing = state.users.find((u) => u.email.toLowerCase() === normalizedEmail);
     if (existing) {
       res.status(409).json({ error: "Email sudah terdaftar. Silakan masuk melalui halaman Login." });
       return;
     }
+    if (cleanUsername) {
+      const existingUsername = state.users.find(
+        (u) => u.username?.toLowerCase() === cleanUsername,
+      );
+      if (existingUsername) {
+        res.status(409).json({ error: "Username sudah digunakan akun lain." });
+        return;
+      }
+    }
 
     const { hash, salt } = hashSecret(String(password));
     const userId = `usr-${crypto.randomUUID().slice(0, 8)}`;
     const now = new Date().toISOString();
 
-    state.users.push({
+    const newUser = {
       id: userId,
+      username: cleanUsername || undefined,
       name: String(name).trim(),
       email: normalizedEmail,
       phone: String(phone).trim(),
       address: String(address).trim(),
       role,
-      customerStatus: role === "customer" ? "active" : undefined,
+      customerStatus: role === "customer" ? ("active" as const) : undefined,
       passwordHash: hash,
       passwordSalt: salt,
       createdAt: now,
-    });
+    };
+    state.users.push(newUser);
 
     let providerProfile: ProviderProfile | undefined;
     if (role === "provider") {
@@ -221,10 +308,18 @@ async function startServer() {
 
     store.save();
 
+    const token = store.createSession(userId, role);
+    setSessionCookie(req, res, token);
+    const notifications = state.notifications.filter((n) => n.userId === userId);
+
     res.status(201).json({
+      token,
+      user: store.toPublicUser(newUser),
+      provider: providerProfile,
+      notifications,
       message:
         role === "customer"
-          ? "Akun Customer berhasil dibuat. Silakan login untuk mulai memesan."
+          ? "Akun Customer berhasil dibuat."
           : "Pendaftaran Penyedia Jasa terkirim. Data sedang diperiksa Admin.",
       role,
       verificationStatus: providerProfile?.verificationStatus,
@@ -234,25 +329,26 @@ async function startServer() {
 
   // Flowchart 1: Login (Customer / Provider / Admin)
   app.post("/api/auth/login", (req, res) => {
-    const { email, password } = req.body ?? {};
-    if (!email || !password) {
-      res.status(400).json({ error: "Email dan kata sandi wajib diisi." });
+    const { identifier, email, password } = req.body ?? {};
+    const rawIdentifier = String(identifier ?? email ?? "").trim().toLowerCase();
+    if (!rawIdentifier || !password) {
+      res.status(400).json({ error: "Email/username dan kata sandi wajib diisi." });
       return;
     }
 
-    const normalizedEmail = String(email).trim().toLowerCase();
     const state = store.getState();
 
-    // Check Admin login against configured/stored admin email
+    // Check Admin login against configured/stored admin email or username
     const envAdminPass = process.env.ADMIN_PASSCODE?.trim();
     const adminPublicUser = store.getAdminPublicUser();
-    const isAdminEmail =
-      normalizedEmail === adminPublicUser.email.toLowerCase() ||
+    const isAdminMatch =
+      rawIdentifier === adminPublicUser.email.toLowerCase() ||
+      (adminPublicUser.username && rawIdentifier === adminPublicUser.username.toLowerCase()) ||
       (!state.adminProfile?.email &&
         !state.adminCredential?.email &&
-        normalizedEmail === "admin@homeexa.id");
+        (rawIdentifier === "admin@homeexa.id" || rawIdentifier === "admin"));
 
-    if (isAdminEmail) {
+    if (isAdminMatch) {
       let adminAuthenticated = false;
       if (state.adminCredential?.passwordUpdatedViaReset) {
         adminAuthenticated = verifySecret(
@@ -283,6 +379,7 @@ async function startServer() {
       }
 
       const token = store.createSession("admin-root", "admin");
+      setSessionCookie(req, res, token);
       res.json({
         token,
         user: store.getAdminPublicUser(),
@@ -291,16 +388,20 @@ async function startServer() {
       return;
     }
 
-    const user = state.users.find((u) => u.email.toLowerCase() === normalizedEmail);
-    if (!user || !user.passwordHash || !user.passwordSalt) {
+    const user = state.users.find(
+      (u) =>
+        u.email.toLowerCase() === rawIdentifier ||
+        (u.username && u.username.toLowerCase() === rawIdentifier),
+    );
+    if (!user || !user.passwordHash) {
       res.status(401).json({
-        error: "Email atau kata sandi salah. Jika menggunakan akun pratinjau, gunakan tombol Masuk Cepat.",
+        error: "Email/username atau kata sandi salah.",
       });
       return;
     }
 
-    if (!verifySecret(String(password), user.passwordHash, user.passwordSalt)) {
-      res.status(401).json({ error: "Email atau kata sandi salah." });
+    if (!verifySecret(String(password), user.passwordHash, user.passwordSalt ?? "")) {
+      res.status(401).json({ error: "Email/username atau kata sandi salah." });
       return;
     }
 
@@ -315,6 +416,7 @@ async function startServer() {
         : undefined;
 
     const token = store.createSession(user.id, user.role);
+    setSessionCookie(req, res, token);
     const notifications = state.notifications.filter((n) => n.userId === user.id);
 
     res.json({
@@ -342,8 +444,10 @@ async function startServer() {
       return;
     }
 
-    const { email, password } = req.body ?? {};
+    const { username, email, name, password } = req.body ?? {};
+    const cleanUsername = String(username || "admin").trim().toLowerCase();
     const cleanEmail = String(email || "admin@homeexa.id").trim().toLowerCase();
+    const cleanName = String(name || "Administrator HomeExa").trim();
     const cleanPassword = String(password || "");
     if (cleanPassword.length < 6) {
       res.status(400).json({ error: "Kata sandi Admin minimal 6 karakter." });
@@ -353,13 +457,15 @@ async function startServer() {
     const { hash, salt } = hashSecret(cleanPassword);
     const now = new Date().toISOString();
     state.adminCredential = {
+      username: cleanUsername,
       email: cleanEmail,
       passwordHash: hash,
       passwordSalt: salt,
       claimedAt: now,
     };
     state.adminProfile = {
-      name: "Administrator HomeExa",
+      username: cleanUsername,
+      name: cleanName,
       email: cleanEmail,
       phone: "-",
       address: "Kantor Pusat HomeExa",
@@ -368,6 +474,7 @@ async function startServer() {
     store.save();
 
     const token = store.createSession("admin-root", "admin");
+    setSessionCookie(req, res, token);
     res.status(201).json({
       token,
       user: store.getAdminPublicUser(),
@@ -395,6 +502,7 @@ async function startServer() {
         ? state.providers.find((p) => p.userId === user.id)
         : undefined;
     const token = store.createSession(user.id, user.role);
+    setSessionCookie(req, res, token);
     const notifications = state.notifications.filter((n) => n.userId === user.id);
 
     res.json({
@@ -406,7 +514,8 @@ async function startServer() {
   });
 
   app.post("/api/auth/logout", (req, res) => {
-    store.revokeSession(extractBearerToken(req));
+    store.revokeSession(extractBearerToken(req) || extractSessionCookie(req));
+    clearSessionCookie(req, res);
     res.json({ ok: true });
   });
 
@@ -422,7 +531,7 @@ async function startServer() {
         ? state.providers.find((p) => p.userId === ctx.user.id)
         : undefined;
     const notifications = state.notifications.filter((n) => n.userId === ctx.user.id);
-    res.json({ user: ctx.user, provider, notifications });
+    res.json({ token: ctx.session.token, user: ctx.user, provider, notifications });
   });
 
   // Update logged-in user's account profile (name, avatarUrl, phone, address, and email with 1x24h cooldown)
@@ -433,7 +542,11 @@ async function startServer() {
       return;
     }
 
-    const { name, email, phone, address, avatarUrl } = req.body ?? {};
+    const { username, name, email, phone, address, avatarUrl } = req.body ?? {};
+    const cleanUsername =
+      typeof username === "string"
+        ? username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "")
+        : undefined;
     const cleanName = String(name ?? "").trim();
     const cleanEmail = String(email ?? "").trim().toLowerCase();
     const cleanPhone = String(phone ?? "").trim();
@@ -466,6 +579,16 @@ async function startServer() {
     const currentEmail = ctx.user.email.toLowerCase();
     const isEmailChanging = cleanEmail !== currentEmail;
 
+    if (cleanUsername) {
+      const duplicateUsername = state.users.find(
+        (u) => u.id !== ctx.user.id && u.username?.toLowerCase() === cleanUsername,
+      );
+      if (duplicateUsername) {
+        res.status(409).json({ error: "Username tersebut sudah digunakan oleh akun lain." });
+        return;
+      }
+    }
+
     if (isEmailChanging) {
       const cooldown = canChangeEmail(ctx.user.emailUpdatedAt);
       if (!cooldown.allowed) {
@@ -492,6 +615,7 @@ async function startServer() {
     if (ctx.user.role === "admin") {
       const baseAdmin = store.getAdminPublicUser();
       state.adminProfile = {
+        username: cleanUsername || baseAdmin.username,
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone,
@@ -506,6 +630,9 @@ async function startServer() {
       if (isEmailChanging && state.adminCredential) {
         state.adminCredential.email = cleanEmail;
       }
+      if (cleanUsername && state.adminCredential) {
+        state.adminCredential.username = cleanUsername;
+      }
       store.save();
       res.json({ user: store.getAdminPublicUser() });
       return;
@@ -518,6 +645,9 @@ async function startServer() {
     }
 
     user.name = cleanName;
+    if (cleanUsername !== undefined) {
+      user.username = cleanUsername || undefined;
+    }
     user.phone = cleanPhone;
     user.address = cleanAddress;
     if (typeof avatarUrl === "string") {
@@ -547,26 +677,26 @@ async function startServer() {
 
   // Forgot password Step 1: Request verification code for Customer, Provider, or Admin
   app.post("/api/auth/forgot-password/request", (req, res) => {
-    const { email } = req.body ?? {};
-    const normalizedEmail = String(email ?? "").trim().toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!normalizedEmail || !emailRegex.test(normalizedEmail)) {
-      res.status(400).json({ error: "Masukkan alamat email akun yang valid." });
+    const { identifier, email } = req.body ?? {};
+    const normalizedIdentifier = String(identifier ?? email ?? "").trim().toLowerCase();
+    if (!normalizedIdentifier) {
+      res.status(400).json({ error: "Masukkan email atau username akun Anda." });
       return;
     }
 
     const state = store.getState();
     const adminUser = store.getAdminPublicUser();
     const matchesAdmin =
-      normalizedEmail === adminUser.email.toLowerCase() ||
+      normalizedIdentifier === adminUser.email.toLowerCase() ||
+      (adminUser.username && normalizedIdentifier === adminUser.username.toLowerCase()) ||
       (!state.adminProfile?.email &&
         !state.adminCredential?.email &&
-        normalizedEmail === "admin@homeexa.id");
+        (normalizedIdentifier === "admin@homeexa.id" || normalizedIdentifier === "admin"));
 
     let targetType: "user" | "admin" = "user";
     let userId = "";
     let role: "customer" | "provider" | "admin" = "customer";
-    let resolvedEmail = normalizedEmail;
+    let resolvedEmail = normalizedIdentifier;
 
     if (matchesAdmin) {
       const envAdminPass = process.env.ADMIN_PASSCODE?.trim();
@@ -582,9 +712,13 @@ async function startServer() {
       role = "admin";
       resolvedEmail = adminUser.email.toLowerCase();
     } else {
-      const user = state.users.find((u) => u.email.toLowerCase() === normalizedEmail);
+      const user = state.users.find(
+        (u) =>
+          u.email.toLowerCase() === normalizedIdentifier ||
+          (u.username && u.username.toLowerCase() === normalizedIdentifier),
+      );
       if (!user) {
-        res.status(404).json({ error: "Email akun tidak ditemukan di sistem HomeExa." });
+        res.status(404).json({ error: "Email atau username akun tidak ditemukan di sistem HomeExa." });
         return;
       }
       if (user.role === "customer" && user.customerStatus === "suspended") {
@@ -1010,14 +1144,14 @@ async function startServer() {
     res.json({ order });
   });
 
-  // Flowchart 2: Customer submits rating & review after completion
+  // Flowchart 2: Customer submits rating, review description, & optional photo after completion
   app.post("/api/bookings/:id/review", (req, res) => {
     const ctx = getAuthenticatedContext(req);
     if (!ctx || ctx.user.role !== "customer") {
       res.status(403).json({ error: "Akses khusus Customer." });
       return;
     }
-    const { rating, comment } = req.body ?? {};
+    const { rating, comment, photoUrl } = req.body ?? {};
     const numRating = Number(rating);
     if (!Number.isFinite(numRating) || numRating < 1 || numRating > 5) {
       res.status(400).json({ error: "Rating harus bernilai antara 1 hingga 5." });
@@ -1035,20 +1169,48 @@ async function startServer() {
       res.status(400).json({ error: "Penilaian hanya dapat diberikan setelah layanan selesai." });
       return;
     }
+    if (order.ratingGiven) {
+      res.status(400).json({ error: "Pesanan ini sudah pernah diberi penilaian." });
+      return;
+    }
+
+    let safePhotoUrl: string | undefined;
+    if (typeof photoUrl === "string" && photoUrl.trim().length > 0) {
+      safePhotoUrl = sanitizeImageDataUrl(photoUrl);
+      if (!safePhotoUrl) {
+        res.status(400).json({
+          error: "Format foto dokumentasi ulasan tidak valid (gunakan PNG/JPG/WEBP/GIF maks. 1,5 MB).",
+        });
+        return;
+      }
+    }
 
     order.ratingGiven = numRating;
     order.reviewComment = String(comment || "Layanan sangat memuaskan.").trim();
+    if (safePhotoUrl) {
+      order.reviewPhotoUrl = safePhotoUrl;
+    }
     order.updatedAt = new Date().toISOString();
 
     const provider = state.providers.find((p) => p.id === order.providerId);
     if (provider) {
-      const totalScore = provider.rating * provider.reviewCount + numRating;
-      provider.reviewCount += 1;
+      const prevCount = Math.max(0, provider.reviewCount);
+      const totalScore = provider.rating * prevCount + numRating;
+      provider.reviewCount = prevCount + 1;
       provider.rating = Number((totalScore / provider.reviewCount).toFixed(1));
+      provider.updatedAt = new Date().toISOString();
+    }
+
+    const service = state.services.find((s) => s.id === order.serviceId);
+    if (service) {
+      const prevSrvCount = Math.max(0, service.reviewCount);
+      const totalSrvScore = service.rating * prevSrvCount + numRating;
+      service.reviewCount = prevSrvCount + 1;
+      service.rating = Number((totalSrvScore / service.reviewCount).toFixed(1));
     }
 
     store.save();
-    res.json({ order, provider });
+    res.json({ order, provider, service });
   });
 
   // Flowchart 4: Provider Dashboard, Profile, Services & Orders
@@ -1067,7 +1229,7 @@ async function startServer() {
 
     const orders = state.orders.filter((o) => o.providerId === provider.id);
     const services = state.services.filter(
-      (s) => s.providerId === provider.id || s.categoryId === provider.categoryId,
+      (s) => s.providerId === provider.id || (!s.providerId && s.categoryId === provider.categoryId),
     );
     const notifications = state.notifications.filter((n) => n.userId === ctx.user.id);
     const chatCount = (state.providerChats ?? []).filter(
@@ -1078,7 +1240,7 @@ async function startServer() {
       provider,
       orders,
       services,
-      categories: state.categories,
+      categories: state.categories.filter((c) => c.active),
       notifications,
       chatCount,
     });
@@ -1099,6 +1261,7 @@ async function startServer() {
 
     const { displayName, specialty, experienceYears, hourlyRate, serviceArea, bio, available } =
       req.body ?? {};
+    const prevArea = provider.serviceArea;
     if (displayName) provider.displayName = String(displayName).trim();
     if (specialty) provider.specialty = String(specialty).trim();
     if (experienceYears !== undefined) provider.experienceYears = Math.max(0, Number(experienceYears));
@@ -1107,6 +1270,14 @@ async function startServer() {
     if (bio) provider.bio = String(bio).trim();
     if (typeof available === "boolean") provider.available = available;
     provider.updatedAt = new Date().toISOString();
+
+    if (serviceArea && provider.serviceArea !== prevArea) {
+      for (const srv of state.services) {
+        if (srv.providerId === provider.id && (!srv.location || srv.location === prevArea)) {
+          srv.location = provider.serviceArea;
+        }
+      }
+    }
 
     store.save();
     res.json({ provider });
@@ -1125,7 +1296,8 @@ async function startServer() {
       return;
     }
 
-    const { name, categoryId, price, unit, durationHours, description } = req.body ?? {};
+    const { name, categoryId, price, unit, durationHours, description, location, image } =
+      req.body ?? {};
     if (!name || !price || !description) {
       res.status(400).json({ error: "Nama layanan, tarif, dan deskripsi wajib diisi." });
       return;
@@ -1139,18 +1311,32 @@ async function startServer() {
     };
 
     const chosenCat = String(categoryId || provider.categoryId);
+    const catExists = state.categories.some((c) => c.id === chosenCat && c.active);
+    if (!catExists) {
+      res.status(400).json({ error: "Kategori layanan yang dipilih tidak ditemukan." });
+      return;
+    }
+
+    const customImage = sanitizeImageDataUrl(image);
+    const resolvedLocation = String(location || provider.serviceArea || "").trim();
+    if (!resolvedLocation) {
+      res.status(400).json({ error: "Lokasi area layanan wajib dicantumkan." });
+      return;
+    }
+
     const service: MarketplaceService = {
       id: `srv-${crypto.randomUUID().slice(0, 8)}`,
       categoryId: chosenCat,
       providerId: provider.id,
+      location: resolvedLocation,
       name: String(name).trim(),
       price: Math.max(25000, Number(price)),
       unit: String(unit || "jam"),
       durationHours: Math.max(1, Number(durationHours) || 2),
-      rating: provider.rating,
+      rating: provider.rating || 5.0,
       reviewCount: 0,
       description: String(description).trim(),
-      image: fallbackImageMap[chosenCat] ?? "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
+      image: customImage ?? fallbackImageMap[chosenCat] ?? "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
       active: true,
       addOns: [],
     };
@@ -1176,15 +1362,46 @@ async function startServer() {
       res.status(403).json({ error: "Anda tidak berhak mengubah layanan penyedia lain." });
       return;
     }
-    const { active, price, name } = req.body ?? {};
+    const { active, price, name, description, categoryId, location, unit, durationHours } =
+      req.body ?? {};
     if (typeof active === "boolean") service.active = active;
     if (price !== undefined) service.price = Math.max(25000, Number(price));
     if (name) service.name = String(name).trim();
+    if (description) service.description = String(description).trim();
+    if (categoryId) service.categoryId = String(categoryId);
+    if (location !== undefined && String(location).trim()) {
+      service.location = String(location).trim();
+    }
+    if (unit) service.unit = String(unit).trim();
+    if (durationHours !== undefined) service.durationHours = Math.max(1, Number(durationHours));
     store.save();
     res.json({ service });
   });
 
-  // Flowchart 4: Provider accepts, rejects, starts work, or completes an order
+  app.delete("/api/provider/services/:id", (req, res) => {
+    const ctx = getAuthenticatedContext(req);
+    if (!ctx || ctx.user.role !== "provider") {
+      res.status(403).json({ error: "Akses khusus Penyedia Jasa." });
+      return;
+    }
+    const state = store.getState();
+    const provider = state.providers.find((p) => p.userId === ctx.user.id);
+    const idx = state.services.findIndex((s) => s.id === req.params.id);
+    if (!provider || idx === -1) {
+      res.status(404).json({ error: "Layanan tidak ditemukan." });
+      return;
+    }
+    const service = state.services[idx];
+    if (service.providerId && service.providerId !== provider.id) {
+      res.status(403).json({ error: "Anda tidak berhak menghapus layanan penyedia lain." });
+      return;
+    }
+    state.services.splice(idx, 1);
+    store.save();
+    res.json({ ok: true, id: req.params.id });
+  });
+
+  // Flowchart 4: Provider accepts, rejects, starts work, or completes an order with proof photo
   app.patch("/api/provider/orders/:id", (req, res) => {
     const ctx = getAuthenticatedContext(req);
     if (!ctx || ctx.user.role !== "provider") {
@@ -1210,7 +1427,7 @@ async function startServer() {
       return;
     }
 
-    const { nextStatus, rejectionReason } = req.body ?? {};
+    const { nextStatus, rejectionReason, completionProofUrl, completionNote } = req.body ?? {};
     const targetStatus = nextStatus as OrderStatus;
     if (!canTransitionOrderStatus(order.status, targetStatus)) {
       res.status(400).json({
@@ -1219,8 +1436,21 @@ async function startServer() {
       return;
     }
 
+    let safeCompletionProof: string | undefined;
+    if (targetStatus === "completed") {
+      safeCompletionProof = sanitizeImageDataUrl(completionProofUrl);
+      if (!safeCompletionProof) {
+        res.status(400).json({
+          error:
+            "Mohon unggah foto bukti dokumentasi hasil pekerjaan (PNG/JPG/WEBP maks. 1,5 MB) sebelum menyelesaikan layanan.",
+        });
+        return;
+      }
+    }
+
+    const now = new Date().toISOString();
     order.status = targetStatus;
-    order.updatedAt = new Date().toISOString();
+    order.updatedAt = now;
 
     if (targetStatus === "rejected_by_provider") {
       const reason = String(rejectionReason || "Jadwal penyedia penuh pada slot ini.").trim();
@@ -1234,7 +1464,7 @@ async function startServer() {
     } else if (targetStatus === "accepted") {
       store.addNotification(
         order.customerId,
-        "Pesanan Diterima",
+        "Pesanan Diterima Provider",
         `${provider.displayName} telah menerima pesanan ${order.id} dan siap hadir sesuai jadwal.`,
         "success",
       );
@@ -1246,10 +1476,34 @@ async function startServer() {
         "info",
       );
     } else if (targetStatus === "completed") {
+      order.completionProofUrl = safeCompletionProof;
+      order.completionNote =
+        String(completionNote ?? "").trim() ||
+        `Pengerjaan ${order.serviceName} oleh ${provider.displayName} telah selesai.`;
+      order.completedAt = now;
+
+      const catName =
+        state.categories.find((c) => c.id === order.categoryId)?.name ?? "Dokumentasi Layanan";
+      if (!Array.isArray(state.galleryItems)) {
+        state.galleryItems = [];
+      }
+      state.galleryItems.unshift({
+        id: `gal-doc-${order.id}-${Date.now()}`,
+        title: `${order.serviceName} · ${provider.displayName}`,
+        category: catName,
+        categoryId: order.categoryId,
+        caption: order.completionNote,
+        image: safeCompletionProof!,
+        providerName: provider.displayName,
+        serviceName: order.serviceName,
+        createdAt: now,
+        isWorkDocumentation: true,
+      });
+
       store.addNotification(
         order.customerId,
         "Layanan Selesai",
-        `Pesanan ${order.id} telah selesai. Silakan berikan penilaian untuk ${provider.displayName}.`,
+        `Pesanan ${order.id} telah selesai beserta dokumentasi hasil kerja. Silakan berikan penilaian untuk ${provider.displayName}.`,
         "success",
       );
     }

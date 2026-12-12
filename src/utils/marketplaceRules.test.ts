@@ -14,6 +14,7 @@ import {
   isSafeAvatarUrl,
   parseReverseGeocodePayload,
   sanitizeDocumentPreview,
+  sanitizeImageDataUrl,
   sanitizeLocationCoords,
   validateBookingDraft,
   validateProfileUpdateInput,
@@ -165,6 +166,7 @@ test("filterServicesByCategoryAndQuery filters active services properly", () => 
       rating: 4.9,
       reviewCount: 100,
       description: "Clean apartment",
+      location: "Jakarta Selatan",
       image: "",
       active: true,
       addOns: [],
@@ -179,6 +181,7 @@ test("filterServicesByCategoryAndQuery filters active services properly", () => 
       rating: 4.8,
       reviewCount: 50,
       description: "Fix AC",
+      location: "Samarinda Seberang",
       image: "",
       active: true,
       addOns: [],
@@ -186,6 +189,7 @@ test("filterServicesByCategoryAndQuery filters active services properly", () => 
   ];
   assert.equal(filterServicesByCategoryAndQuery(services, "ac-maintenance", "").length, 1);
   assert.equal(filterServicesByCategoryAndQuery(services, "all", "apartment").length, 1);
+  assert.equal(filterServicesByCategoryAndQuery(services, "all", "samarinda").length, 1);
 });
 
 test("canChangeEmail enforces 1x24 hour cooldown between email changes", () => {
@@ -368,4 +372,15 @@ test("validateProviderChatMessage enforces non-empty and length bounds", () => {
     null,
   );
 });
+
+test("sanitizeImageDataUrl validates safe image data URLs and enforces bounds", () => {
+  assert.equal(
+    sanitizeImageDataUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg=="),
+    "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+  );
+  assert.equal(sanitizeImageDataUrl("data:image/svg+xml;base64,PHN2Zz4="), undefined);
+  assert.equal(sanitizeImageDataUrl("javascript:alert(1)"), undefined);
+  assert.equal(sanitizeImageDataUrl("data:image/png;base64,AAAA", 12), undefined);
+});
+
 

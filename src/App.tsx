@@ -24,6 +24,7 @@ import { AllServicesView } from "./components/AllServicesView";
 import { AuthModal, type AuthSuccessPayload } from "./components/AuthModal";
 import { BrandLogo } from "./components/BrandLogo";
 import { CustomerOrdersPanel } from "./components/CustomerOrdersPanel";
+import { GalleryModal } from "./components/GalleryModal";
 import { HeaderSideNavigation, type SideNavItemKey } from "./components/HeaderSideNavigation";
 import { ProviderWorkspace } from "./components/ProviderWorkspace";
 import { SafeImage } from "./components/SafeImage";
@@ -32,13 +33,14 @@ import { ServiceBookingModal } from "./components/ServiceBookingModal";
 import { ensureGsapRegistered } from "./utils/scrollAnimation";
 import type {
   BookingOrder,
+  GalleryDocumentationItem,
   MarketplaceService,
   OrderNotification,
   ProviderProfile,
   PublicUser,
   ServiceCategory,
 } from "./types/marketplace";
-import { apiRequest } from "./utils/apiClient";
+import { apiRequest, setApiAuthToken } from "./utils/apiClient";
 import { filterServicesByCategoryAndQuery, formatIDR } from "./utils/marketplaceRules";
 
 interface BootstrapResponse {
@@ -51,7 +53,9 @@ interface BootstrapResponse {
     role: string;
     rating: number;
     quote: string;
+    photoUrl?: string;
   }>;
+  galleryItems?: GalleryDocumentationItem[];
   authConfig: {
     hasEnvAdminPasscode: boolean;
     adminClaimed: boolean;
@@ -65,6 +69,9 @@ export default function App() {
   );
   const [providers, setProviders] = useState<ProviderProfile[]>([]);
   const [dynamicReviews, setDynamicReviews] = useState<BootstrapResponse["reviews"]>([]);
+  const [galleryItems, setGalleryItems] = useState<GalleryDocumentationItem[]>(
+    APP_CONFIG.gallery.map((g) => ({ ...g, isWorkDocumentation: false })),
+  );
   const [authConfig, setAuthConfig] = useState({
     hasEnvAdminPasscode: false,
     adminClaimed: false,
@@ -93,6 +100,8 @@ export default function App() {
   const [selectedService, setSelectedService] = useState<MarketplaceService | null>(null);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isSideNavOpen, setIsSideNavOpen] = useState(false);
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false);
+  const [selectedGalleryId, setSelectedGalleryId] = useState<string | null>(null);
   const [activeSideNavKey, setActiveSideNavKey] = useState<SideNavItemKey | null>(null);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
   const [openFaqId, setOpenFaqId] = useState<string | null>(APP_CONFIG.faq[0]?.id ?? null);
@@ -141,12 +150,12 @@ export default function App() {
   useEffect(() => {
     const lenis = lenisRef.current;
     if (!lenis) return;
-    if (selectedService || isAuthOpen || isSideNavOpen) {
+    if (selectedService || isAuthOpen || isSideNavOpen || isGalleryOpen) {
       lenis.stop();
     } else {
       lenis.start();
     }
-  }, [selectedService, isAuthOpen, isSideNavOpen]);
+  }, [selectedService, isAuthOpen, isSideNavOpen, isGalleryOpen]);
 
   useEffect(() => {
     if (activeView !== "marketplace") return;
@@ -163,16 +172,19 @@ export default function App() {
       setServices(data.services);
       setProviders(data.providers);
       setDynamicReviews(data.reviews);
+      if (Array.isArray(data.galleryItems) && data.galleryItems.length > 0) {
+        setGalleryItems(data.galleryItems);
+      }
       setAuthConfig(data.authConfig);
     } catch {
       // Initial render keeps APP_CONFIG fallback
     }
   }, []);
 
-  const loadCustomerOrders = useCallback(async (token: string) => {
+  const loadCustomerOrders = useCallback(async (token?: string | null) => {
     try {
       const res = await apiRequest<{ orders: BookingOrder[] }>("/api/bookings/mine", {
-        token,
+        token: token ?? undefined,
       });
       setCustomerOrders(res.orders);
     } catch {
@@ -182,7 +194,31 @@ export default function App() {
 
   useEffect(() => {
     void loadBootstrap();
-  }, [loadBootstrap]);
+    void (async () => {
+      try {
+        const me = await apiRequest<{
+          token?: string;
+          user: PublicUser;
+          provider?: ProviderProfile;
+          notifications?: OrderNotification[];
+        }>("/api/auth/me");
+        if (me?.user) {
+          if (me.token) {
+            setApiAuthToken(me.token);
+            setAuthToken(me.token);
+          }
+          setCurrentUser(me.user);
+          setCurrentProvider(me.provider ?? null);
+          setNotifications(me.notifications ?? []);
+          if (me.user.role === "customer") {
+            await loadCustomerOrders(me.token ?? null);
+          }
+        }
+      } catch {
+        // Not signed in yet
+      }
+    })();
+  }, [loadBootstrap, loadCustomerOrders]);
 
   const filteredServices = useMemo(
     () => filterServicesByCategoryAndQuery(services, selectedCategoryId, searchQuery),
@@ -195,14 +231,16 @@ export default function App() {
   }, [dynamicReviews]);
 
   const handleAuthSuccess = async (payload: AuthSuccessPayload) => {
-    setAuthToken(payload.token);
+    const nextToken = payload.token ?? null;
+    setApiAuthToken(nextToken);
+    setAuthToken(nextToken);
     setCurrentUser(payload.user);
     setCurrentProvider(payload.provider ?? null);
     setNotifications(payload.notifications ?? []);
     setIsAuthOpen(false);
 
     if (payload.user.role === "customer") {
-      await loadCustomerOrders(payload.token);
+      await loadCustomerOrders(nextToken);
       if (!selectedService) {
         setActiveView("marketplace");
       }
@@ -218,9 +256,11 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    if (authToken) {
-      await apiRequest("/api/auth/logout", { method: "POST", token: authToken }).catch(() => {});
-    }
+    await apiRequest("/api/auth/logout", {
+      method: "POST",
+      token: authToken ?? undefined,
+    }).catch(() => {});
+    setApiAuthToken(null);
     setAuthToken(null);
     setCurrentUser(null);
     setCurrentProvider(null);
@@ -233,9 +273,7 @@ export default function App() {
 
   const handleOrderPaid = async () => {
     setSelectedService(null);
-    if (authToken) {
-      await loadCustomerOrders(authToken);
-    }
+    await loadCustomerOrders(authToken);
     setActiveSideNavKey("customer_orders");
     setActiveView("customer_orders");
   };
@@ -344,12 +382,11 @@ export default function App() {
 
       {/* Main Content Switching by Active Role View */}
       <main id="top">
-        {activeView === "account_profile" && currentUser && authToken ? (
+        {activeView === "account_profile" && currentUser ? (
           <AccountProfileView
             user={currentUser}
             provider={currentProvider}
             customerOrders={customerOrders}
-            authToken={authToken}
             onProfileUpdated={({ user, provider }) => {
               setCurrentUser(user);
               if (provider !== undefined) {
@@ -371,7 +408,7 @@ export default function App() {
             }}
             onLogout={() => void handleLogout()}
           />
-        ) : activeView === "customer_orders" && currentUser?.role === "customer" && authToken ? (
+        ) : activeView === "customer_orders" && currentUser?.role === "customer" ? (
           <CustomerOrdersPanel
             orders={customerOrders}
             providers={providers}
@@ -382,7 +419,7 @@ export default function App() {
               await loadBootstrap();
             }}
           />
-        ) : activeView === "provider_workspace" && currentUser?.role === "provider" && authToken ? (
+        ) : activeView === "provider_workspace" && currentUser?.role === "provider" ? (
           <ProviderWorkspace
             authToken={authToken}
             onProviderUpdated={(p) => {
@@ -401,8 +438,8 @@ export default function App() {
             onSelectService={setSelectedService}
             onBackToHome={() => setActiveView("marketplace")}
           />
-        ) : activeView === "admin_workspace" && currentUser?.role === "admin" && authToken ? (
-          <AdminWorkspace authToken={authToken} onMarketplaceMutated={loadBootstrap} />
+        ) : activeView === "admin_workspace" && currentUser?.role === "admin" ? (
+          <AdminWorkspace onMarketplaceMutated={loadBootstrap} />
         ) : (
           <>
             {/* Hero Section — Balanced 2-Column Split matching Reference Design */}
@@ -642,13 +679,19 @@ export default function App() {
                               <span>{catName}</span>
                               <span className="inline-flex items-center gap-1 font-semibold text-slate-800 tabular-nums">
                                 <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                                {srv.rating.toFixed(1)} ({srv.reviewCount}+)
+                                {srv.rating.toFixed(1)} ({srv.reviewCount})
                               </span>
                             </div>
                             <h3 className="mt-2 text-base font-bold text-slate-950">{srv.name}</h3>
                             <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
                               {srv.description}
                             </p>
+                            {srv.location && (
+                              <p className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#008AC4]">
+                                <MapPin className="h-3.5 w-3.5 shrink-0" />
+                                <span className="line-clamp-1">{srv.location}</span>
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -757,20 +800,33 @@ export default function App() {
               id="galeri"
               className="mx-auto max-w-7xl border-t border-slate-200/70 px-4 py-12 sm:px-6 lg:px-8"
             >
-              <div>
-                <ScrollRevealTitle
-                  as="h2"
-                  text="Standar Pengerjaan di Setiap Sudut Rumah"
-                  className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl"
-                />
-                <p className="mt-1.5 text-sm text-slate-600">
-                  Dokumentasi hasil layanan dari ruang keluarga, unit pendingin udara, balkon,
-                  hingga perawatan tekstil.
-                </p>
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <ScrollRevealTitle
+                    as="h2"
+                    text="Standar Pengerjaan di Setiap Sudut Rumah"
+                    className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl"
+                  />
+                  <p className="mt-1.5 text-sm text-slate-600">
+                    Dokumentasi hasil layanan dari ruang keluarga, unit pendingin udara, balkon,
+                    hingga perawatan tekstil.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedGalleryId(null);
+                    setIsGalleryOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#00b4f0] bg-white px-4 py-2.5 text-xs font-bold text-slate-950 shadow-2xs transition-colors hover:bg-[#ECF9FF] whitespace-nowrap shrink-0"
+                >
+                  <span>Lihat Semua</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-[#008AC4]" />
+                </button>
               </div>
 
               <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {APP_CONFIG.gallery.map((item, idx) => (
+                {galleryItems.slice(0, 4).map((item, idx) => (
                   <motion.figure
                     key={item.id}
                     initial={{ opacity: 0, y: 22 }}
@@ -782,7 +838,11 @@ export default function App() {
                       ease: [0.16, 1, 0.3, 1],
                     }}
                     whileHover={{ y: -6, transition: { duration: 0.18, ease: "easeOut" } }}
-                    className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-[border-color,box-shadow] duration-200 hover:border-[#6cddff] hover:shadow-lg"
+                    onClick={() => {
+                      setSelectedGalleryId(item.id);
+                      setIsGalleryOpen(true);
+                    }}
+                    className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-[border-color,box-shadow] duration-200 hover:border-[#6cddff] hover:shadow-lg"
                   >
                     <div className="aspect-4/3 w-full overflow-hidden bg-slate-100">
                       <SafeImage
@@ -795,7 +855,9 @@ export default function App() {
                     <figcaption className="p-4">
                       <span className="text-[11px] font-bold text-[#008AC4]">{item.category}</span>
                       <h3 className="mt-1 text-sm font-bold text-slate-950">{item.title}</h3>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.caption}</p>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                        {item.caption}
+                      </p>
                     </figcaption>
                   </motion.figure>
                 ))}
@@ -841,6 +903,16 @@ export default function App() {
                         <p className="mt-3 text-sm leading-relaxed text-slate-700">
                           &ldquo;{t.quote}&rdquo;
                         </p>
+                        {"photoUrl" in t && typeof t.photoUrl === "string" && t.photoUrl.length > 0 ? (
+                          <div className="mt-3 h-20 w-28 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                            <SafeImage
+                              src={t.photoUrl}
+                              alt={`Foto ulasan ${t.name}`}
+                              fallbackTitle={t.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                        ) : null}
                         <footer className="mt-3 text-xs font-bold text-slate-950">
                           {t.name} <span className="font-normal text-slate-500">· {t.role}</span>
                         </footer>
@@ -906,43 +978,46 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-slate-950 text-slate-300">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-3 sm:px-6 lg:px-8">
-          <div>
-            <BrandLogo variant="light" />
-            <p className="mt-3 max-w-xs text-xs leading-relaxed text-slate-400">
-              {APP_CONFIG.description}
+      <footer className="border-t border-[#86d7f0] bg-[#a8e9fc] text-slate-900">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:px-8">
+          <div className="flex flex-col justify-between rounded-2xl border border-white/80 bg-white/75 p-6 shadow-xs backdrop-blur-xs">
+            <div>
+              <BrandLogo variant="dark" />
+              <p className="mt-3.5 text-xs leading-relaxed font-medium text-slate-700">
+                {APP_CONFIG.description}
+              </p>
+            </div>
+            <p className="mt-4 text-[11px] font-semibold text-[#007ba6]">
+              {APP_CONFIG.businessType}
             </p>
           </div>
-          <div className="space-y-2 text-xs">
-            <p className="font-bold text-white">Kontak Layanan</p>
-            <p className="flex items-center gap-2">
-              <Mail className="h-3.5 w-3.5 shrink-0 text-[#6cddff]" />
-              {APP_CONFIG.contact.email}
-            </p>
-            <p className="flex items-center gap-2 tabular-nums">
-              <Phone className="h-3.5 w-3.5 shrink-0 text-[#6cddff]" />
-              {APP_CONFIG.contact.whatsapp}
-            </p>
-            <p className="flex items-start gap-2">
-              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6cddff]" />
-              {APP_CONFIG.contact.address}
-            </p>
-          </div>
-          <div className="space-y-2 text-xs">
-            <p className="font-bold text-white">Akses Portal</p>
-            <div className="flex flex-col items-start gap-1.5">
-              <button
-                type="button"
-                onClick={() => setIsAuthOpen(true)}
-                className="hover:text-[#6cddff]"
-              >
-                Portal Login & Registrasi Mitra
-              </button>
+
+          <div className="space-y-3 rounded-2xl border border-white/80 bg-white/75 p-6 text-xs text-slate-800 shadow-xs backdrop-blur-xs">
+            <p className="text-sm font-extrabold tracking-tight text-slate-950">Kontak Layanan</p>
+            <div className="space-y-2.5">
+              <p className="flex items-center gap-2.5 font-medium text-slate-700">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#a8e9fc] text-[#006e9c]">
+                  <Mail className="h-3.5 w-3.5" />
+                </span>
+                <span className="truncate">{APP_CONFIG.contact.email}</span>
+              </p>
+              <p className="flex items-center gap-2.5 font-medium tabular-nums text-slate-700">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#a8e9fc] text-[#006e9c]">
+                  <Phone className="h-3.5 w-3.5" />
+                </span>
+                <span>{APP_CONFIG.contact.whatsapp}</span>
+              </p>
+              <p className="flex items-start gap-2.5 font-medium text-slate-700">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#a8e9fc] text-[#006e9c]">
+                  <MapPin className="h-3.5 w-3.5" />
+                </span>
+                <span className="line-clamp-2 leading-relaxed">{APP_CONFIG.contact.address}</span>
+              </p>
             </div>
           </div>
         </div>
-        <div className="border-t border-slate-800 px-4 py-4 text-center text-[11px] text-slate-500">
+
+        <div className="border-t border-[#86d7f0] bg-[#97e3f8]/70 px-4 py-4 text-center text-[11px] font-semibold text-slate-700">
           © {new Date().getFullYear()} {APP_CONFIG.brandName}. {APP_CONFIG.tagline}.
         </div>
       </footer>
@@ -1046,6 +1121,17 @@ export default function App() {
         authConfig={authConfig}
         onClose={() => setIsAuthOpen(false)}
         onAuthSuccess={(payload) => void handleAuthSuccess(payload)}
+      />
+
+      <GalleryModal
+        isOpen={isGalleryOpen}
+        items={galleryItems}
+        categories={categories}
+        initialItemId={selectedGalleryId}
+        onClose={() => {
+          setIsGalleryOpen(false);
+          setSelectedGalleryId(null);
+        }}
       />
 
       {/* Current provider badge reminder in console if pending/rejected while browsing marketplace */}

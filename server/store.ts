@@ -1,9 +1,11 @@
+import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { APP_CONFIG } from "../appConfig.js";
 import type {
   BookingOrder,
+  GalleryDocumentationItem,
   MarketplaceService,
   OrderNotification,
   ProviderAdminMessage,
@@ -33,7 +35,9 @@ export interface StoreState {
   orders: BookingOrder[];
   notifications: OrderNotification[];
   providerChats: ProviderAdminMessage[];
+  galleryItems?: GalleryDocumentationItem[];
   adminCredential?: {
+    username?: string;
     email: string;
     passwordHash: string;
     passwordSalt: string;
@@ -41,6 +45,7 @@ export interface StoreState {
     passwordUpdatedViaReset?: boolean;
   };
   adminProfile?: {
+    username?: string;
     name: string;
     email: string;
     phone: string;
@@ -53,14 +58,22 @@ export interface StoreState {
 
 const DATA_DIR = path.resolve(process.cwd(), ".data");
 const STORE_PATH = path.join(DATA_DIR, "homeexa-store.json");
+const SESSIONS_PATH = path.join(DATA_DIR, "homeexa-sessions.json");
 
 export function hashSecret(secret: string, salt?: string): { hash: string; salt: string } {
-  const effectiveSalt = salt ?? crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(secret, effectiveSalt, 64).toString("hex");
-  return { hash, salt: effectiveSalt };
+  if (salt) {
+    const hash = crypto.scryptSync(secret, salt, 64).toString("hex");
+    return { hash, salt };
+  }
+  return { hash: bcrypt.hashSync(secret, 10), salt: "" };
 }
 
 export function verifySecret(secret: string, expectedHash: string, salt: string): boolean {
+  if (!expectedHash) return false;
+  if (expectedHash.startsWith("$2")) {
+    return bcrypt.compareSync(secret, expectedHash);
+  }
+  if (!salt) return false;
   const { hash } = hashSecret(secret, salt);
   const a = Buffer.from(hash, "hex");
   const b = Buffer.from(expectedHash, "hex");
@@ -74,6 +87,7 @@ function createSeedState(): StoreState {
   const users: StoredUser[] = [
     {
       id: "cust-siti",
+      username: "siti",
       name: "Siti Rahma",
       email: "siti.rahma@homeexa.id",
       phone: "081288991122",
@@ -84,6 +98,7 @@ function createSeedState(): StoreState {
     },
     {
       id: "cust-dimas",
+      username: "dimas",
       name: "Dimas Pratama",
       email: "dimas.pratama@homeexa.id",
       phone: "081377665544",
@@ -94,6 +109,7 @@ function createSeedState(): StoreState {
     },
     {
       id: "prov-user-regina",
+      username: "regina",
       name: "Regina Putri",
       email: "regina.putri@homeexa.id",
       phone: "081122334455",
@@ -103,6 +119,7 @@ function createSeedState(): StoreState {
     },
     {
       id: "prov-user-tanya",
+      username: "tanya",
       name: "Tanya Larasati",
       email: "tanya.larasati@homeexa.id",
       phone: "081233445566",
@@ -112,6 +129,7 @@ function createSeedState(): StoreState {
     },
     {
       id: "prov-user-bagas",
+      username: "bagas",
       name: "Bagas Santoso",
       email: "bagas.santoso@homeexa.id",
       phone: "081566778899",
@@ -121,6 +139,7 @@ function createSeedState(): StoreState {
     },
     {
       id: "prov-user-hendra",
+      username: "hendra",
       name: "Hendra Kusuma",
       email: "hendra.kusuma@homeexa.id",
       phone: "081788990011",
@@ -243,6 +262,9 @@ function createSeedState(): StoreState {
       totalAmount: 320250,
       paymentMethod: "QRIS Instan",
       status: "completed",
+      completionProofUrl: "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
+      completionNote: "Area ruang keluarga, kaca jendela, dan balkon selesai dibersihkan menyeluruh.",
+      completedAt: now,
       ratingGiven: 5,
       reviewComment: "Pengerjaan sangat rapi, bersih menyeluruh, dan datang tepat waktu.",
       createdAt: now,
@@ -301,6 +323,26 @@ function createSeedState(): StoreState {
     },
   ];
 
+  const galleryItems: GalleryDocumentationItem[] = [
+    {
+      id: "gal-doc-HX-2026-1041",
+      title: "Signature Home Cleaning · Regina Putri",
+      category: "Kebersihan Rumah",
+      categoryId: "home-cleaning",
+      caption: "Area ruang keluarga, kaca jendela, dan balkon selesai dibersihkan menyeluruh.",
+      image: "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
+      providerName: "Regina Putri",
+      serviceName: "Signature Home Cleaning",
+      createdAt: now,
+      isWorkDocumentation: true,
+    },
+    ...APP_CONFIG.gallery.map((item) => ({
+      ...item,
+      isWorkDocumentation: false,
+      createdAt: now,
+    })),
+  ];
+
   return {
     users,
     providers,
@@ -309,6 +351,7 @@ function createSeedState(): StoreState {
     orders,
     notifications,
     providerChats,
+    galleryItems,
   };
 }
 
@@ -318,6 +361,39 @@ class MarketplaceStore {
 
   constructor() {
     this.state = this.loadFromDisk();
+    this.loadSessionsFromDisk();
+  }
+
+  private loadSessionsFromDisk(): void {
+    try {
+      if (fs.existsSync(SESSIONS_PATH)) {
+        const raw = fs.readFileSync(SESSIONS_PATH, "utf-8");
+        const items = JSON.parse(raw) as SessionRecord[];
+        if (Array.isArray(items)) {
+          const now = Date.now();
+          for (const item of items) {
+            if (item && item.token && item.expiresAt > now) {
+              this.sessions.set(item.token, item);
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore corrupt session cache
+    }
+  }
+
+  private persistSessions(): void {
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      const now = Date.now();
+      const valid = Array.from(this.sessions.values()).filter((s) => s.expiresAt > now);
+      fs.writeFileSync(SESSIONS_PATH, JSON.stringify(valid), "utf-8");
+    } catch {
+      // Ignore write failures
+    }
   }
 
   private loadFromDisk(): StoreState {
@@ -326,16 +402,37 @@ class MarketplaceStore {
         const raw = fs.readFileSync(STORE_PATH, "utf-8");
         const parsed = JSON.parse(raw) as StoreState;
         if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.services)) {
-          const configImagesById = new Map(APP_CONFIG.products.map((p) => [p.id, p.image]));
+          const configProductsById = new Map(APP_CONFIG.products.map((p) => [p.id, p]));
           const configCategoriesById = new Map(APP_CONFIG.categories.map((c) => [c.id, c.name]));
+          const providersById = new Map((parsed.providers ?? []).map((p) => [p.id, p]));
+          const legacyReviewCounts = new Set([312, 248, 164, 195]);
           let synced = false;
+
           for (const srv of parsed.services) {
-            const targetImage = configImagesById.get(srv.id);
-            if (targetImage && srv.image?.startsWith("/src/assets/images/service_")) {
-              srv.image = targetImage;
+            const cfgProd = configProductsById.get(srv.id);
+            if (cfgProd) {
+              if (srv.image?.startsWith("/src/assets/images/service_")) {
+                srv.image = cfgProd.image;
+                synced = true;
+              }
+              if (!srv.providerId && cfgProd.providerId) {
+                srv.providerId = cfgProd.providerId;
+                synced = true;
+              }
+              if (legacyReviewCounts.has(srv.reviewCount)) {
+                srv.reviewCount = cfgProd.reviewCount;
+                synced = true;
+              }
+            }
+            if (!srv.location || !srv.location.trim()) {
+              const linkedProvider = srv.providerId ? providersById.get(srv.providerId) : undefined;
+              const resolvedLoc =
+                linkedProvider?.serviceArea || cfgProd?.location || "Jabodetabek";
+              srv.location = resolvedLoc;
               synced = true;
             }
           }
+
           if (Array.isArray(parsed.categories)) {
             for (const cat of parsed.categories) {
               const targetName = configCategoriesById.get(cat.id);
@@ -345,10 +442,66 @@ class MarketplaceStore {
               }
             }
           }
+
           if (!Array.isArray(parsed.providerChats)) {
             parsed.providerChats = [];
             synced = true;
           }
+
+          const seedOrder = (parsed.orders ?? []).find((o) => o.id === "HX-2026-1041");
+          if (seedOrder && seedOrder.status === "completed" && !seedOrder.completionProofUrl) {
+            seedOrder.completionProofUrl = "/assets/aistudio/Gambar_1_090f4dfa.jpeg";
+            seedOrder.completionNote =
+              "Area ruang keluarga, kaca jendela, dan balkon selesai dibersihkan menyeluruh.";
+            seedOrder.completedAt = seedOrder.completedAt || seedOrder.updatedAt;
+            synced = true;
+          }
+
+          if (!Array.isArray(parsed.galleryItems) || parsed.galleryItems.length === 0) {
+            const baseGallery: GalleryDocumentationItem[] = APP_CONFIG.gallery.map((item) => ({
+              ...item,
+              isWorkDocumentation: false,
+            }));
+            const orderDocs: GalleryDocumentationItem[] = (parsed.orders ?? [])
+              .filter((o) => o.status === "completed" && o.completionProofUrl)
+              .map((o) => ({
+                id: `gal-doc-${o.id}`,
+                title: `${o.serviceName} · ${o.providerName}`,
+                category:
+                  configCategoriesById.get(o.categoryId) ?? "Dokumentasi Layanan",
+                categoryId: o.categoryId,
+                caption:
+                  o.completionNote ||
+                  `Dokumentasi hasil pengerjaan pesanan ${o.id} oleh ${o.providerName}.`,
+                image: o.completionProofUrl!,
+                providerName: o.providerName,
+                serviceName: o.serviceName,
+                createdAt: o.completedAt || o.updatedAt,
+                isWorkDocumentation: true,
+              }));
+            parsed.galleryItems = [...orderDocs, ...baseGallery];
+            synced = true;
+          } else if (
+            seedOrder?.completionProofUrl &&
+            !parsed.galleryItems.some((g) => g.id === "gal-doc-HX-2026-1041")
+          ) {
+            parsed.galleryItems.unshift({
+              id: `gal-doc-${seedOrder.id}`,
+              title: `${seedOrder.serviceName} · ${seedOrder.providerName}`,
+              category: configCategoriesById.get(seedOrder.categoryId) ?? "Kebersihan Rumah",
+              categoryId: seedOrder.categoryId,
+              caption:
+                seedOrder.completionNote ||
+                `Dokumentasi hasil pengerjaan pesanan ${seedOrder.id} oleh ${seedOrder.providerName}.`,
+              image: seedOrder.completionProofUrl,
+              providerName: seedOrder.providerName,
+              serviceName: seedOrder.serviceName,
+              createdAt: seedOrder.completedAt || seedOrder.updatedAt,
+              isWorkDocumentation: true,
+            });
+            synced = true;
+          }
+
           if (synced) {
             this.persist(parsed);
           }
@@ -392,6 +545,7 @@ class MarketplaceStore {
     const cred = this.state.adminCredential;
     return {
       id: "admin-root",
+      username: profile?.username ?? cred?.username ?? "admin",
       name: profile?.name ?? "Administrator HomeExa",
       email: profile?.email ?? cred?.email ?? "admin@homeexa.id",
       phone: profile?.phone ?? "-",
@@ -409,8 +563,9 @@ class MarketplaceStore {
       token,
       userId,
       role,
-      expiresAt: Date.now() + 1000 * 60 * 60 * 24,
+      expiresAt: Date.now() + 1000 * 60 * 60 * 24 * 30,
     });
+    this.persistSessions();
     return token;
   }
 
@@ -420,6 +575,7 @@ class MarketplaceStore {
     if (!record) return null;
     if (Date.now() > record.expiresAt) {
       this.sessions.delete(token);
+      this.persistSessions();
       return null;
     }
     return record;
@@ -428,14 +584,20 @@ class MarketplaceStore {
   revokeSession(token: string | undefined): void {
     if (token) {
       this.sessions.delete(token);
+      this.persistSessions();
     }
   }
 
   revokeUserSessions(userId: string): void {
+    let changed = false;
     for (const [token, session] of this.sessions.entries()) {
       if (session.userId === userId) {
         this.sessions.delete(token);
+        changed = true;
       }
+    }
+    if (changed) {
+      this.persistSessions();
     }
   }
 

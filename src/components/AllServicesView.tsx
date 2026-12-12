@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, Search, Star } from "lucide-react";
+import { ArrowLeft, Clock, MapPin, Search, Star } from "lucide-react";
 import { motion } from "motion/react";
 import { useMemo } from "react";
 import type { MarketplaceService, ServiceCategory } from "../types/marketplace";
@@ -194,18 +194,28 @@ export function AllServicesView({
                       <span>{catName}</span>
                       <span className="inline-flex items-center gap-1 font-semibold text-slate-800 tabular-nums">
                         <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                        {srv.rating.toFixed(1)} ({srv.reviewCount}+)
+                        {srv.rating.toFixed(1)} ({srv.reviewCount})
                       </span>
                     </div>
                     <h2 className="mt-2 text-base font-bold text-slate-950">{srv.name}</h2>
                     <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-slate-600">
                       {srv.description}
                     </p>
-                    <p className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 tabular-nums">
-                      <Clock className="h-3.5 w-3.5 text-[#008AC4]" />
-                      Estimasi {srv.durationHours} {srv.unit}
-                      {srv.addOns.length > 0 ? ` · ${srv.addOns.length} opsi tambahan` : ""}
-                    </p>
+                    <div className="mt-2.5 space-y-1 text-[11px] font-medium text-slate-500">
+                      {srv.location && (
+                        <p className="inline-flex items-center gap-1.5 font-semibold text-[#008AC4]">
+                          <MapPin className="h-3.5 w-3.5 shrink-0" />
+                          <span className="line-clamp-1">{srv.location}</span>
+                        </p>
+                      )}
+                      <p className="flex items-center gap-1.5 tabular-nums">
+                        <Clock className="h-3.5 w-3.5 shrink-0 text-[#008AC4]" />
+                        <span>
+                          Estimasi {srv.durationHours} {srv.unit}
+                          {srv.addOns.length > 0 ? ` · ${srv.addOns.length} opsi tambahan` : ""}
+                        </span>
+                      </p>
+                    </div>
                   </div>
                 </div>
 

@@ -21,6 +21,7 @@ export type TimePeriod = "Morning" | "Afternoon" | "Night";
 
 export interface PublicUser {
   id: string;
+  username?: string;
   name: string;
   email: string;
   phone: string;
@@ -72,6 +73,7 @@ export interface MarketplaceService {
   id: string;
   categoryId: string;
   providerId?: string;
+  location?: string;
   name: string;
   price: number;
   unit: string;
@@ -82,6 +84,19 @@ export interface MarketplaceService {
   image: string;
   active: boolean;
   addOns: ServiceAddOn[];
+}
+
+export interface GalleryDocumentationItem {
+  id: string;
+  title: string;
+  category: string;
+  categoryId?: string;
+  caption: string;
+  image: string;
+  providerName?: string;
+  serviceName?: string;
+  createdAt?: string;
+  isWorkDocumentation?: boolean;
 }
 
 export interface OrderNotification {
@@ -122,8 +137,12 @@ export interface BookingOrder {
   paymentMethod: string;
   status: OrderStatus;
   rejectionReason?: string;
+  completionProofUrl?: string;
+  completionNote?: string;
+  completedAt?: string;
   ratingGiven?: number;
   reviewComment?: string;
+  reviewPhotoUrl?: string;
   createdAt: string;
   updatedAt: string;
 }

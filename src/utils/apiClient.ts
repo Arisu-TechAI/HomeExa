@@ -1,21 +1,30 @@
+let activeAuthToken: string | null = null;
+
+export function setApiAuthToken(token: string | null) {
+  activeAuthToken = token;
+}
+
 export async function apiRequest<T>(
   url: string,
   options: {
     method?: string;
-    token?: string | null;
     body?: unknown;
+    token?: string | null;
   } = {},
 ): Promise<T> {
+  const effectiveToken = options.token ?? activeAuthToken;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
+    "X-Requested-With": "XMLHttpRequest",
   };
-  if (options.token) {
-    headers.Authorization = `Bearer ${options.token}`;
+  if (effectiveToken) {
+    headers.Authorization = `Bearer ${effectiveToken}`;
   }
 
   const response = await fetch(url, {
     method: options.method ?? "GET",
     headers,
+    credentials: "include",
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 

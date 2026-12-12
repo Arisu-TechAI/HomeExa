@@ -142,7 +142,7 @@ function ServiceBookingModalContent({
 
   const handleRequestOrderPreview = () => {
     setError(null);
-    if (!currentUser || !authToken) {
+    if (!currentUser) {
       onRequireAuth();
       return;
     }
@@ -165,7 +165,7 @@ function ServiceBookingModalContent({
 
   const handleConfirmBooking = async () => {
     setError(null);
-    if (!currentUser || !authToken) {
+    if (!currentUser) {
       setIsOrderPreviewOpen(false);
       onRequireAuth();
       return;
@@ -219,7 +219,7 @@ function ServiceBookingModalContent({
   };
 
   const handleExecutePayment = async (simulateFailure = false) => {
-    if (!createdOrder || !authToken) return;
+    if (!createdOrder) return;
     setLoading(true);
     setError(null);
     setPaymentFailedMsg(null);
@@ -337,11 +337,20 @@ function ServiceBookingModalContent({
                   <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 tabular-nums">
                     <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                     <span>{service.rating.toFixed(1)}</span>
-                    <span className="text-slate-400">({service.reviewCount}+)</span>
+                    <span className="text-slate-400">({service.reviewCount})</span>
                   </div>
                 </div>
                 <p className="text-sm leading-relaxed text-slate-600">{service.description}</p>
-                <div className="flex items-center gap-2 pt-1 text-xs font-medium text-slate-500">
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-medium text-slate-500">
+                  {service.location && (
+                    <>
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#008AC4]">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {service.location}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
                   <span>Tarif dasar {formatIDR(service.price)} / {service.unit}</span>
                   <span aria-hidden="true">·</span>
                   <span>Estimasi standar {service.durationHours} {service.unit}</span>

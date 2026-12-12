@@ -21,6 +21,7 @@ import {
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import type { BookingOrder, ProviderProfile, PublicUser } from "../types/marketplace";
 import { apiRequest } from "../utils/apiClient";
+import { prepareCompressedImageUpload } from "../utils/fileUpload";
 import {
   canChangeEmail,
   formatIDR,
@@ -32,7 +33,6 @@ import { SafeImage } from "./SafeImage";
 interface AccountProfileViewProps {
   user: PublicUser;
   provider: ProviderProfile | null;
-  authToken: string;
   customerOrders: BookingOrder[];
   onBackToHome: () => void;
   onOpenRoleWorkspace: () => void;
@@ -56,48 +56,9 @@ function getAccountStatusText(user: PublicUser, provider: ProviderProfile | null
   return user.customerStatus === "suspended" ? "Ditangguhkan" : "Aktif";
 }
 
-function compressAvatarImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Gagal membaca file foto."));
-    reader.onload = () => {
-      const result = typeof reader.result === "string" ? reader.result : "";
-      if (!result) {
-        reject(new Error("File foto kosong."));
-        return;
-      }
-      const img = new Image();
-      img.onerror = () => reject(new Error("Format gambar tidak dapat diproses."));
-      img.onload = () => {
-        const maxSide = 400;
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const targetW = Math.max(1, Math.round(img.width * scale));
-        const targetH = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement("canvas");
-        canvas.width = targetW;
-        canvas.height = targetH;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          if (result.length > 1_500_000) {
-            reject(new Error("Ukuran foto profil setelah diproses masih terlalu besar (maks. 1,5 MB)."));
-            return;
-          }
-          resolve(result);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, targetW, targetH);
-        resolve(canvas.toDataURL("image/jpeg", 0.86));
-      };
-      img.src = result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 export function AccountProfileView({
   user,
   provider,
-  authToken,
   customerOrders,
   onBackToHome,
   onOpenRoleWorkspace,
@@ -108,6 +69,7 @@ export function AccountProfileView({
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user.name);
+  const [username, setUsername] = useState(user.username ?? "");
   const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState(user.phone);
   const [address, setAddress] = useState(user.address);
@@ -119,6 +81,7 @@ export function AccountProfileView({
 
   useEffect(() => {
     setName(user.name);
+    setUsername(user.username ?? "");
     setEmail(user.email);
     setPhone(user.phone);
     setAddress(user.address);
@@ -151,17 +114,9 @@ export function AccountProfileView({
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
-    if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(file.type)) {
-      setError("Foto profil harus berformat PNG, JPG, WEBP, atau GIF.");
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      setError("Ukuran file foto maksimal 8 MB.");
-      return;
-    }
     try {
-      const compressed = await compressAvatarImage(file);
-      setAvatarDraft(compressed);
+      const compressed = await prepareCompressedImageUpload(file);
+      setAvatarDraft(compressed.dataUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memproses foto profil.");
     }
@@ -169,6 +124,7 @@ export function AccountProfileView({
 
   const handleCancelEdit = () => {
     setName(user.name);
+    setUsername(user.username ?? "");
     setEmail(user.email);
     setPhone(user.phone);
     setAddress(user.address);
@@ -208,9 +164,9 @@ export function AccountProfileView({
         "/api/account/profile",
         {
           method: "PUT",
-          token: authToken,
           body: {
             name: name.trim(),
+            username: username.trim().toLowerCase() || undefined,
             email: trimmedEmail,
             phone: phone.trim(),
             address: address.trim(),
@@ -404,6 +360,24 @@ export function AccountProfileView({
                 </div>
 
                 <div>
+                  <label
+                    htmlFor="edit-profile-username"
+                    className="block font-semibold text-slate-600"
+                  >
+                    Username Login
+                  </label>
+                  <input
+                    id="edit-profile-username"
+                    type="text"
+                    required
+                    minLength={3}
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s+/g, ""))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#00B4F0] focus:outline-none"
+                  />
+                </div>
+
+                <div>
                   <label htmlFor="edit-profile-email" className="block font-semibold text-slate-600">
                     Email Terdaftar
                   </label>
@@ -489,7 +463,14 @@ export function AccountProfileView({
                   <User className="mt-0.5 h-4 w-4 shrink-0 text-[#008AC4]" />
                   <div>
                     <dt className="font-semibold text-slate-500">Nama Lengkap</dt>
-                    <dd className="mt-0.5 font-bold text-slate-900">{user.name}</dd>
+                    <dd className="mt-0.5 font-bold text-slate-900">
+                      {user.name}
+                      {user.username && (
+                        <span className="ml-2 font-mono text-[11px] font-semibold text-[#008AC4]">
+                          @{user.username}
+                        </span>
+                      )}
+                    </dd>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">

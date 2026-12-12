@@ -83,3 +83,27 @@ export async function prepareDocumentUpload(file: File): Promise<PreparedDocumen
     preview: undefined,
   };
 }
+
+export async function prepareCompressedImageUpload(
+  file: File,
+  maxBytes = 10 * 1024 * 1024,
+): Promise<{ name: string; dataUrl: string }> {
+  if (file.size > maxBytes) {
+    throw new Error("Ukuran file gambar maksimal 10 MB.");
+  }
+  const mimeType = file.type || "";
+  if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(mimeType)) {
+    throw new Error("Format foto harus berupa JPG, PNG, WEBP, atau GIF.");
+  }
+  const rawDataUrl = await readAsDataUrl(file);
+  const compressed = await compressImageDataUrl(rawDataUrl, 1200, 0.8);
+  if (compressed.length > 1_450_000) {
+    const tighter = await compressImageDataUrl(rawDataUrl, 960, 0.68);
+    if (tighter.length > 1_450_000) {
+      throw new Error("Ukuran foto setelah kompresi masih terlalu besar. Pilih foto lain.");
+    }
+    return { name: file.name, dataUrl: tighter };
+  }
+  return { name: file.name, dataUrl: compressed };
+}
+

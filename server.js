@@ -39,21 +39,21 @@ var APP_CONFIG = {
     },
     {
       id: "ac-maintenance",
-      name: "AC & Appliance Care",
+      name: "Service & Maintenance",
       slug: "ac-maintenance",
       summary: "Servis berkala, cuci AC split, isi freon, dan diagnosa perangkat rumah tangga.",
       active: true
     },
     {
       id: "balcony-garden",
-      name: "Balcony & Outdoor",
+      name: "Teras & Luar Ruangan",
       slug: "balcony-garden",
       summary: "Pembersihan teras, kaca balkon, dan penataan area taman apartemen maupun rumah.",
       active: true
     },
     {
       id: "ironing-laundry",
-      name: "Ironing & Folding",
+      name: "Laundry",
       slug: "ironing-laundry",
       summary: "Setrika uap presisi, pelipatan pakaian rapi, dan perawatan tekstil rumah tangga.",
       active: true
@@ -63,14 +63,16 @@ var APP_CONFIG = {
     {
       id: "srv-home-cleaning",
       categoryId: "home-cleaning",
+      providerId: "prov-regina",
+      location: "Jakarta Selatan & Pusat",
       name: "Signature Home Cleaning",
       price: 12e4,
       unit: "jam",
       durationHours: 2,
       rating: 4.9,
-      reviewCount: 312,
+      reviewCount: 18,
       description: "Pembersihan menyeluruh ruang keluarga, kamar tidur, kaca jendela, dan sanitasi permukaan sentuh dengan peralatan ramah lingkungan.",
-      image: "/src/assets/images/service_home_cleaning_1796803097534.jpg",
+      image: "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
       addOns: [
         { id: "addon-balcony", name: "Balcony Cleaning", price: 65e3 },
         { id: "addon-fridge", name: "Inside Fridge & Oven", price: 55e3 },
@@ -80,14 +82,16 @@ var APP_CONFIG = {
     {
       id: "srv-ac-maintenance",
       categoryId: "ac-maintenance",
+      providerId: "prov-bagas",
+      location: "Jabodetabek",
       name: "Precision AC Maintenance",
       price: 145e3,
       unit: "unit",
       durationHours: 1,
       rating: 4.8,
-      reviewCount: 248,
+      reviewCount: 15,
       description: "Pencucian unit indoor dan outdoor bertekanan terukur, pengecekan tekanan refrigeran, dan sterilisasi filter udara.",
-      image: "/src/assets/images/service_ac_maintenance_1796803097457.jpg",
+      image: "/assets/aistudio/gambar_2_8c3bc53d.jpeg",
       addOns: [
         { id: "addon-freon", name: "Top-Up Refrigerant R32", price: 95e3 },
         { id: "addon-drain", name: "Pembersihan Pipa Pembuangan", price: 45e3 }
@@ -96,14 +100,16 @@ var APP_CONFIG = {
     {
       id: "srv-balcony-care",
       categoryId: "balcony-garden",
+      providerId: "prov-hendra",
+      location: "Jakarta Barat & Tangerang Selatan",
       name: "Balcony & Glass Detailing",
       price: 135e3,
       unit: "jam",
       durationHours: 2,
       rating: 4.9,
-      reviewCount: 164,
+      reviewCount: 12,
       description: "Pembersihan kaca geser, lantai dek kayu atau keramik balkon, serta perapian area tanaman hias agar kembali asri.",
-      image: "/src/assets/images/service_balcony_cleaning_1796803095807.jpg",
+      image: "/assets/aistudio/gambar_6_ed9639c9.jpeg",
       addOns: [
         { id: "addon-plant-care", name: "Nutrisi & Pemangkasan Tanaman", price: 5e4 },
         { id: "addon-glass-coat", name: "Anti-Rain Glass Coating", price: 7e4 }
@@ -112,14 +118,16 @@ var APP_CONFIG = {
     {
       id: "srv-ironing-folding",
       categoryId: "ironing-laundry",
+      providerId: "prov-tanya",
+      location: "Jakarta Pusat & Selatan",
       name: "Executive Ironing & Folding",
       price: 11e4,
       unit: "jam",
       durationHours: 2,
       rating: 4.8,
-      reviewCount: 195,
+      reviewCount: 14,
       description: "Layanan setrika uap di rumah untuk kemeja kerja, linen, dan pakaian keluarga dengan teknik pelipatan standar hotel.",
-      image: "/src/assets/images/service_ironing_laundry_1796803097203.jpg",
+      image: "/assets/aistudio/gambar_3_e825938a.jpeg",
       addOns: [
         { id: "addon-wardrobe", name: "Penataan Lemari Pakaian", price: 6e4 },
         { id: "addon-steam-curtain", name: "Steaming Tirai Ruang Tamu", price: 85e3 }
@@ -132,28 +140,28 @@ var APP_CONFIG = {
       title: "Living Space Sanitization",
       category: "Home Cleaning",
       caption: "Pembersihan detail meja kayu, sofa, dan jendela panoramik dengan standar higienis tinggi.",
-      image: "/src/assets/images/service_home_cleaning_1796803097534.jpg"
+      image: "/assets/aistudio/Gambar_1_090f4dfa.jpeg"
     },
     {
       id: "gal-2",
       title: "Climate System Calibration",
-      category: "AC & Appliance Care",
+      category: "Service & Maintenance",
       caption: "Teknisi bersertifikat memeriksa suhu keluaran dan kebersihan evaporator AC hunian modern.",
-      image: "/src/assets/images/service_ac_maintenance_1796803097457.jpg"
+      image: "/assets/aistudio/gambar_2_8c3bc53d.jpeg"
     },
     {
       id: "gal-3",
       title: "Terrace & Glass Restoration",
-      category: "Balcony & Outdoor",
+      category: "Teras & Luar Ruangan",
       caption: "Area balkon bebas debu dengan kaca geser jernih dan tata tanaman yang tertata rapi.",
-      image: "/src/assets/images/service_balcony_cleaning_1796803095807.jpg"
+      image: "/assets/aistudio/gambar_6_ed9639c9.jpeg"
     },
     {
       id: "gal-4",
       title: "Garment Steam & Fold",
-      category: "Ironing & Folding",
+      category: "Laundry",
       caption: "Pakaian kerja dan handuk keluarga tersusun rapi menggunakan teknik setrika uap aman serat.",
-      image: "/src/assets/images/service_ironing_laundry_1796803097203.jpg"
+      image: "/assets/aistudio/gambar_3_e825938a.jpeg"
     }
   ],
   testimonials: [
@@ -199,17 +207,26 @@ var APP_CONFIG = {
 };
 
 // server/store.ts
+import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 var DATA_DIR = path.resolve(process.cwd(), ".data");
 var STORE_PATH = path.join(DATA_DIR, "homeexa-store.json");
+var SESSIONS_PATH = path.join(DATA_DIR, "homeexa-sessions.json");
 function hashSecret(secret, salt) {
-  const effectiveSalt = salt ?? crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(secret, effectiveSalt, 64).toString("hex");
-  return { hash, salt: effectiveSalt };
+  if (salt) {
+    const hash = crypto.scryptSync(secret, salt, 64).toString("hex");
+    return { hash, salt };
+  }
+  return { hash: bcrypt.hashSync(secret, 10), salt: "" };
 }
 function verifySecret(secret, expectedHash, salt) {
+  if (!expectedHash) return false;
+  if (expectedHash.startsWith("$2")) {
+    return bcrypt.compareSync(secret, expectedHash);
+  }
+  if (!salt) return false;
   const { hash } = hashSecret(secret, salt);
   const a = Buffer.from(hash, "hex");
   const b = Buffer.from(expectedHash, "hex");
@@ -221,6 +238,7 @@ function createSeedState() {
   const users = [
     {
       id: "cust-siti",
+      username: "siti",
       name: "Siti Rahma",
       email: "siti.rahma@homeexa.id",
       phone: "081288991122",
@@ -231,6 +249,7 @@ function createSeedState() {
     },
     {
       id: "cust-dimas",
+      username: "dimas",
       name: "Dimas Pratama",
       email: "dimas.pratama@homeexa.id",
       phone: "081377665544",
@@ -241,6 +260,7 @@ function createSeedState() {
     },
     {
       id: "prov-user-regina",
+      username: "regina",
       name: "Regina Putri",
       email: "regina.putri@homeexa.id",
       phone: "081122334455",
@@ -250,6 +270,7 @@ function createSeedState() {
     },
     {
       id: "prov-user-tanya",
+      username: "tanya",
       name: "Tanya Larasati",
       email: "tanya.larasati@homeexa.id",
       phone: "081233445566",
@@ -259,6 +280,7 @@ function createSeedState() {
     },
     {
       id: "prov-user-bagas",
+      username: "bagas",
       name: "Bagas Santoso",
       email: "bagas.santoso@homeexa.id",
       phone: "081566778899",
@@ -268,6 +290,7 @@ function createSeedState() {
     },
     {
       id: "prov-user-hendra",
+      username: "hendra",
       name: "Hendra Kusuma",
       email: "hendra.kusuma@homeexa.id",
       phone: "081788990011",
@@ -386,6 +409,9 @@ function createSeedState() {
       totalAmount: 320250,
       paymentMethod: "QRIS Instan",
       status: "completed",
+      completionProofUrl: "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
+      completionNote: "Area ruang keluarga, kaca jendela, dan balkon selesai dibersihkan menyeluruh.",
+      completedAt: now,
       ratingGiven: 5,
       reviewComment: "Pengerjaan sangat rapi, bersih menyeluruh, dan datang tepat waktu.",
       createdAt: now,
@@ -429,19 +455,80 @@ function createSeedState() {
       createdAt: now
     }
   ];
+  const providerChats = [
+    {
+      id: "pchat-1",
+      providerId: "prov-hendra",
+      senderRole: "provider",
+      senderUserId: "prov-user-hendra",
+      senderName: "Hendra Kusuma",
+      message: "Halo Admin, saya sudah mengunggah KTP dan sertifikat keahlian untuk layanan Teras & Luar Ruangan. Mohon informasikan jika ada dokumen tambahan yang diperlukan.",
+      createdAt: now
+    }
+  ];
+  const galleryItems = [
+    {
+      id: "gal-doc-HX-2026-1041",
+      title: "Signature Home Cleaning \xB7 Regina Putri",
+      category: "Kebersihan Rumah",
+      categoryId: "home-cleaning",
+      caption: "Area ruang keluarga, kaca jendela, dan balkon selesai dibersihkan menyeluruh.",
+      image: "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
+      providerName: "Regina Putri",
+      serviceName: "Signature Home Cleaning",
+      createdAt: now,
+      isWorkDocumentation: true
+    },
+    ...APP_CONFIG.gallery.map((item) => ({
+      ...item,
+      isWorkDocumentation: false,
+      createdAt: now
+    }))
+  ];
   return {
     users,
     providers,
     categories,
     services,
     orders,
-    notifications
+    notifications,
+    providerChats,
+    galleryItems
   };
 }
 var MarketplaceStore = class {
   constructor() {
     this.sessions = /* @__PURE__ */ new Map();
     this.state = this.loadFromDisk();
+    this.loadSessionsFromDisk();
+  }
+  loadSessionsFromDisk() {
+    try {
+      if (fs.existsSync(SESSIONS_PATH)) {
+        const raw = fs.readFileSync(SESSIONS_PATH, "utf-8");
+        const items = JSON.parse(raw);
+        if (Array.isArray(items)) {
+          const now = Date.now();
+          for (const item of items) {
+            if (item && item.token && item.expiresAt > now) {
+              this.sessions.set(item.token, item);
+            }
+          }
+        }
+      }
+    } catch {
+    }
+  }
+  persistSessions() {
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      const now = Date.now();
+      const valid = Array.from(this.sessions.values()).filter((s) => s.expiresAt > now);
+      fs.writeFileSync(SESSIONS_PATH, JSON.stringify(valid), "utf-8");
+    } catch {
+    }
   }
   loadFromDisk() {
     try {
@@ -449,6 +536,91 @@ var MarketplaceStore = class {
         const raw = fs.readFileSync(STORE_PATH, "utf-8");
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.services)) {
+          const configProductsById = new Map(APP_CONFIG.products.map((p) => [p.id, p]));
+          const configCategoriesById = new Map(APP_CONFIG.categories.map((c) => [c.id, c.name]));
+          const providersById = new Map((parsed.providers ?? []).map((p) => [p.id, p]));
+          const legacyReviewCounts = /* @__PURE__ */ new Set([312, 248, 164, 195]);
+          let synced = false;
+          for (const srv of parsed.services) {
+            const cfgProd = configProductsById.get(srv.id);
+            if (cfgProd) {
+              if (srv.image?.startsWith("/src/assets/images/service_")) {
+                srv.image = cfgProd.image;
+                synced = true;
+              }
+              if (!srv.providerId && cfgProd.providerId) {
+                srv.providerId = cfgProd.providerId;
+                synced = true;
+              }
+              if (legacyReviewCounts.has(srv.reviewCount)) {
+                srv.reviewCount = cfgProd.reviewCount;
+                synced = true;
+              }
+            }
+            if (!srv.location || !srv.location.trim()) {
+              const linkedProvider = srv.providerId ? providersById.get(srv.providerId) : void 0;
+              const resolvedLoc = linkedProvider?.serviceArea || cfgProd?.location || "Jabodetabek";
+              srv.location = resolvedLoc;
+              synced = true;
+            }
+          }
+          if (Array.isArray(parsed.categories)) {
+            for (const cat of parsed.categories) {
+              const targetName = configCategoriesById.get(cat.id);
+              if (targetName && cat.name !== targetName) {
+                cat.name = targetName;
+                synced = true;
+              }
+            }
+          }
+          if (!Array.isArray(parsed.providerChats)) {
+            parsed.providerChats = [];
+            synced = true;
+          }
+          const seedOrder = (parsed.orders ?? []).find((o) => o.id === "HX-2026-1041");
+          if (seedOrder && seedOrder.status === "completed" && !seedOrder.completionProofUrl) {
+            seedOrder.completionProofUrl = "/assets/aistudio/Gambar_1_090f4dfa.jpeg";
+            seedOrder.completionNote = "Area ruang keluarga, kaca jendela, dan balkon selesai dibersihkan menyeluruh.";
+            seedOrder.completedAt = seedOrder.completedAt || seedOrder.updatedAt;
+            synced = true;
+          }
+          if (!Array.isArray(parsed.galleryItems) || parsed.galleryItems.length === 0) {
+            const baseGallery = APP_CONFIG.gallery.map((item) => ({
+              ...item,
+              isWorkDocumentation: false
+            }));
+            const orderDocs = (parsed.orders ?? []).filter((o) => o.status === "completed" && o.completionProofUrl).map((o) => ({
+              id: `gal-doc-${o.id}`,
+              title: `${o.serviceName} \xB7 ${o.providerName}`,
+              category: configCategoriesById.get(o.categoryId) ?? "Dokumentasi Layanan",
+              categoryId: o.categoryId,
+              caption: o.completionNote || `Dokumentasi hasil pengerjaan pesanan ${o.id} oleh ${o.providerName}.`,
+              image: o.completionProofUrl,
+              providerName: o.providerName,
+              serviceName: o.serviceName,
+              createdAt: o.completedAt || o.updatedAt,
+              isWorkDocumentation: true
+            }));
+            parsed.galleryItems = [...orderDocs, ...baseGallery];
+            synced = true;
+          } else if (seedOrder?.completionProofUrl && !parsed.galleryItems.some((g) => g.id === "gal-doc-HX-2026-1041")) {
+            parsed.galleryItems.unshift({
+              id: `gal-doc-${seedOrder.id}`,
+              title: `${seedOrder.serviceName} \xB7 ${seedOrder.providerName}`,
+              category: configCategoriesById.get(seedOrder.categoryId) ?? "Kebersihan Rumah",
+              categoryId: seedOrder.categoryId,
+              caption: seedOrder.completionNote || `Dokumentasi hasil pengerjaan pesanan ${seedOrder.id} oleh ${seedOrder.providerName}.`,
+              image: seedOrder.completionProofUrl,
+              providerName: seedOrder.providerName,
+              serviceName: seedOrder.serviceName,
+              createdAt: seedOrder.completedAt || seedOrder.updatedAt,
+              isWorkDocumentation: true
+            });
+            synced = true;
+          }
+          if (synced) {
+            this.persist(parsed);
+          }
           return parsed;
         }
       }
@@ -482,6 +654,7 @@ var MarketplaceStore = class {
     const cred = this.state.adminCredential;
     return {
       id: "admin-root",
+      username: profile?.username ?? cred?.username ?? "admin",
       name: profile?.name ?? "Administrator HomeExa",
       email: profile?.email ?? cred?.email ?? "admin@homeexa.id",
       phone: profile?.phone ?? "-",
@@ -498,8 +671,9 @@ var MarketplaceStore = class {
       token,
       userId,
       role,
-      expiresAt: Date.now() + 1e3 * 60 * 60 * 24
+      expiresAt: Date.now() + 1e3 * 60 * 60 * 24 * 30
     });
+    this.persistSessions();
     return token;
   }
   getSession(token) {
@@ -508,6 +682,7 @@ var MarketplaceStore = class {
     if (!record) return null;
     if (Date.now() > record.expiresAt) {
       this.sessions.delete(token);
+      this.persistSessions();
       return null;
     }
     return record;
@@ -515,13 +690,19 @@ var MarketplaceStore = class {
   revokeSession(token) {
     if (token) {
       this.sessions.delete(token);
+      this.persistSessions();
     }
   }
   revokeUserSessions(userId) {
+    let changed = false;
     for (const [token, session] of this.sessions.entries()) {
       if (session.userId === userId) {
         this.sessions.delete(token);
+        changed = true;
       }
+    }
+    if (changed) {
+      this.persistSessions();
     }
   }
   addNotification(userId, title, message, type) {
@@ -706,10 +887,25 @@ function isSafeAvatarUrl(value) {
   if (!value || value.trim() === "") return true;
   const trimmed = value.trim();
   if (trimmed.length > 15e5) return false;
-  if (trimmed.startsWith("/src/assets/images/") && !trimmed.includes("..")) {
-    return /^\/src\/assets\/images\/[a-zA-Z0-9._-]+$/.test(trimmed);
+  if ((trimmed.startsWith("/src/assets/images/") || trimmed.startsWith("/assets/aistudio/")) && !trimmed.includes("..")) {
+    return /^\/(?:src\/assets\/images|assets\/aistudio)\/[a-zA-Z0-9._-]+$/.test(trimmed);
   }
   return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
+}
+function sanitizeImageDataUrl(value, maxLength = 15e5) {
+  if (typeof value !== "string") return void 0;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > maxLength) return void 0;
+  return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed) ? trimmed : void 0;
+}
+function sanitizeDocumentPreview(value, maxLength = 28e5) {
+  if (typeof value !== "string") return void 0;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > maxLength) return void 0;
+  const isAllowedDataUrl = /^data:(?:image\/(?:png|jpeg|jpg|webp|gif)|application\/pdf);base64,[A-Za-z0-9+/=]+$/i.test(
+    trimmed
+  );
+  return isAllowedDataUrl ? trimmed : void 0;
 }
 function sanitizeLocationCoords(input) {
   if (!input || typeof input !== "object") return void 0;
@@ -736,6 +932,19 @@ function parseReverseGeocodePayload(payload) {
   const placeId = typeof first.placeId === "string" && first.placeId.trim() ? first.placeId.trim() : typeof first.place_id === "string" && first.place_id.trim() ? first.place_id.trim() : null;
   return { formattedAddress: formatted, placeId };
 }
+function validateProviderChatMessage(message) {
+  if (typeof message !== "string") {
+    return "Pesan tidak boleh kosong.";
+  }
+  const trimmed = message.trim();
+  if (trimmed.length === 0) {
+    return "Pesan tidak boleh kosong.";
+  }
+  if (trimmed.length > 1e3) {
+    return "Pesan maksimal 1.000 karakter.";
+  }
+  return null;
+}
 
 // server.ts
 var __dirname = path2.dirname(fileURLToPath(import.meta.url));
@@ -748,13 +957,50 @@ function maskEmailAddress(email) {
   const visible = local.slice(0, Math.min(2, local.length));
   return `${visible}***@${domain}`;
 }
+var SESSION_COOKIE_NAME = "homeexa_session";
 function extractBearerToken(req) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) return void 0;
   return authHeader.slice(7).trim();
 }
+function extractSessionCookie(req) {
+  const raw = req.headers.cookie;
+  if (!raw) return void 0;
+  const parts = raw.split(";");
+  for (const part of parts) {
+    const eqIdx = part.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    if (key === SESSION_COOKIE_NAME) {
+      return decodeURIComponent(part.slice(eqIdx + 1).trim());
+    }
+  }
+  return void 0;
+}
+function setSessionCookie(req, res, token) {
+  const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "Path=/",
+    "HttpOnly",
+    `Max-Age=${30 * 24 * 60 * 60}`,
+    isHttps ? "SameSite=None; Secure" : "SameSite=Lax"
+  ];
+  res.setHeader("Set-Cookie", attrs.join("; "));
+}
+function clearSessionCookie(req, res) {
+  const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=`,
+    "Path=/",
+    "HttpOnly",
+    "Max-Age=0",
+    isHttps ? "SameSite=None; Secure" : "SameSite=Lax"
+  ];
+  res.setHeader("Set-Cookie", attrs.join("; "));
+}
 function getAuthenticatedContext(req) {
-  const token = extractBearerToken(req);
+  const token = extractBearerToken(req) || extractSessionCookie(req);
   const session = store.getSession(token);
   if (!session) return null;
   if (session.role === "admin") {
@@ -769,7 +1015,8 @@ function getAuthenticatedContext(req) {
 }
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: "4mb" }));
+  app.use(express.json({ limit: "15mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "15mb" }));
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, brand: APP_CONFIG.brandName });
   });
@@ -778,18 +1025,25 @@ async function startServer() {
     const activeProviders = state.providers.filter(
       (p) => p.verificationStatus === "approved"
     );
+    const providerAreaById = new Map(state.providers.map((p) => [p.id, p.serviceArea]));
+    const servicesWithLocation = state.services.filter((s) => s.active).map((s) => ({
+      ...s,
+      location: s.location || (s.providerId ? providerAreaById.get(s.providerId) : void 0) || "Jabodetabek"
+    }));
     const completedReviews = state.orders.filter((o) => o.status === "completed" && o.ratingGiven && o.reviewComment).slice(0, 8).map((o) => ({
       id: o.id,
       name: o.customerName,
       role: `${o.serviceName} \xB7 ${o.providerName}`,
       rating: o.ratingGiven ?? 5,
-      quote: o.reviewComment ?? ""
+      quote: o.reviewComment ?? "",
+      photoUrl: o.reviewPhotoUrl
     }));
     res.json({
       categories: state.categories.filter((c) => c.active),
-      services: state.services.filter((s) => s.active),
+      services: servicesWithLocation,
       providers: activeProviders,
       reviews: completedReviews,
+      galleryItems: state.galleryItems && state.galleryItems.length > 0 ? state.galleryItems : APP_CONFIG.gallery.map((g) => ({ ...g, isWorkDocumentation: false })),
       authConfig: {
         hasEnvAdminPasscode: Boolean(
           process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0
@@ -801,6 +1055,7 @@ async function startServer() {
   app.post("/api/auth/register", (req, res) => {
     const {
       role,
+      username,
       name,
       email,
       phone,
@@ -838,17 +1093,28 @@ async function startServer() {
       return;
     }
     const normalizedEmail = String(email).trim().toLowerCase();
+    const cleanUsername = String(username ?? "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
     const state = store.getState();
     const existing = state.users.find((u) => u.email.toLowerCase() === normalizedEmail);
     if (existing) {
       res.status(409).json({ error: "Email sudah terdaftar. Silakan masuk melalui halaman Login." });
       return;
     }
+    if (cleanUsername) {
+      const existingUsername = state.users.find(
+        (u) => u.username?.toLowerCase() === cleanUsername
+      );
+      if (existingUsername) {
+        res.status(409).json({ error: "Username sudah digunakan akun lain." });
+        return;
+      }
+    }
     const { hash, salt } = hashSecret(String(password));
     const userId = `usr-${crypto2.randomUUID().slice(0, 8)}`;
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    state.users.push({
+    const newUser = {
       id: userId,
+      username: cleanUsername || void 0,
       name: String(name).trim(),
       email: normalizedEmail,
       phone: String(phone).trim(),
@@ -858,10 +1124,11 @@ async function startServer() {
       passwordHash: hash,
       passwordSalt: salt,
       createdAt: now
-    });
+    };
+    state.users.push(newUser);
     let providerProfile;
     if (role === "provider") {
-      const safePreview = typeof documentPreview === "string" && (documentPreview.startsWith("data:image/") || documentPreview.startsWith("data:application/pdf")) ? documentPreview.slice(0, 4e5) : void 0;
+      const safePreview = sanitizeDocumentPreview(documentPreview);
       providerProfile = {
         id: `prov-${crypto2.randomUUID().slice(0, 8)}`,
         userId,
@@ -891,25 +1158,32 @@ async function startServer() {
       );
     }
     store.save();
+    const token = store.createSession(userId, role);
+    setSessionCookie(req, res, token);
+    const notifications = state.notifications.filter((n) => n.userId === userId);
     res.status(201).json({
-      message: role === "customer" ? "Akun Customer berhasil dibuat. Silakan login untuk mulai memesan." : "Pendaftaran Penyedia Jasa terkirim. Data sedang diperiksa Admin.",
+      token,
+      user: store.toPublicUser(newUser),
+      provider: providerProfile,
+      notifications,
+      message: role === "customer" ? "Akun Customer berhasil dibuat." : "Pendaftaran Penyedia Jasa terkirim. Data sedang diperiksa Admin.",
       role,
       verificationStatus: providerProfile?.verificationStatus,
       email: normalizedEmail
     });
   });
   app.post("/api/auth/login", (req, res) => {
-    const { email, password } = req.body ?? {};
-    if (!email || !password) {
-      res.status(400).json({ error: "Email dan kata sandi wajib diisi." });
+    const { identifier, email, password } = req.body ?? {};
+    const rawIdentifier = String(identifier ?? email ?? "").trim().toLowerCase();
+    if (!rawIdentifier || !password) {
+      res.status(400).json({ error: "Email/username dan kata sandi wajib diisi." });
       return;
     }
-    const normalizedEmail = String(email).trim().toLowerCase();
     const state = store.getState();
     const envAdminPass = process.env.ADMIN_PASSCODE?.trim();
     const adminPublicUser = store.getAdminPublicUser();
-    const isAdminEmail = normalizedEmail === adminPublicUser.email.toLowerCase() || !state.adminProfile?.email && !state.adminCredential?.email && normalizedEmail === "admin@homeexa.id";
-    if (isAdminEmail) {
+    const isAdminMatch = rawIdentifier === adminPublicUser.email.toLowerCase() || adminPublicUser.username && rawIdentifier === adminPublicUser.username.toLowerCase() || !state.adminProfile?.email && !state.adminCredential?.email && (rawIdentifier === "admin@homeexa.id" || rawIdentifier === "admin");
+    if (isAdminMatch) {
       let adminAuthenticated = false;
       if (state.adminCredential?.passwordUpdatedViaReset) {
         adminAuthenticated = verifySecret(
@@ -938,6 +1212,7 @@ async function startServer() {
         return;
       }
       const token2 = store.createSession("admin-root", "admin");
+      setSessionCookie(req, res, token2);
       res.json({
         token: token2,
         user: store.getAdminPublicUser(),
@@ -945,15 +1220,17 @@ async function startServer() {
       });
       return;
     }
-    const user = state.users.find((u) => u.email.toLowerCase() === normalizedEmail);
-    if (!user || !user.passwordHash || !user.passwordSalt) {
+    const user = state.users.find(
+      (u) => u.email.toLowerCase() === rawIdentifier || u.username && u.username.toLowerCase() === rawIdentifier
+    );
+    if (!user || !user.passwordHash) {
       res.status(401).json({
-        error: "Email atau kata sandi salah. Jika menggunakan akun pratinjau, gunakan tombol Masuk Cepat."
+        error: "Email/username atau kata sandi salah."
       });
       return;
     }
-    if (!verifySecret(String(password), user.passwordHash, user.passwordSalt)) {
-      res.status(401).json({ error: "Email atau kata sandi salah." });
+    if (!verifySecret(String(password), user.passwordHash, user.passwordSalt ?? "")) {
+      res.status(401).json({ error: "Email/username atau kata sandi salah." });
       return;
     }
     if (user.role === "customer" && user.customerStatus === "suspended") {
@@ -962,6 +1239,7 @@ async function startServer() {
     }
     const provider = user.role === "provider" ? state.providers.find((p) => p.userId === user.id) : void 0;
     const token = store.createSession(user.id, user.role);
+    setSessionCookie(req, res, token);
     const notifications = state.notifications.filter((n) => n.userId === user.id);
     res.json({
       token,
@@ -985,8 +1263,10 @@ async function startServer() {
       });
       return;
     }
-    const { email, password } = req.body ?? {};
+    const { username, email, name, password } = req.body ?? {};
+    const cleanUsername = String(username || "admin").trim().toLowerCase();
     const cleanEmail = String(email || "admin@homeexa.id").trim().toLowerCase();
+    const cleanName = String(name || "Administrator HomeExa").trim();
     const cleanPassword = String(password || "");
     if (cleanPassword.length < 6) {
       res.status(400).json({ error: "Kata sandi Admin minimal 6 karakter." });
@@ -995,13 +1275,15 @@ async function startServer() {
     const { hash, salt } = hashSecret(cleanPassword);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     state.adminCredential = {
+      username: cleanUsername,
       email: cleanEmail,
       passwordHash: hash,
       passwordSalt: salt,
       claimedAt: now
     };
     state.adminProfile = {
-      name: "Administrator HomeExa",
+      username: cleanUsername,
+      name: cleanName,
       email: cleanEmail,
       phone: "-",
       address: "Kantor Pusat HomeExa",
@@ -1009,6 +1291,7 @@ async function startServer() {
     };
     store.save();
     const token = store.createSession("admin-root", "admin");
+    setSessionCookie(req, res, token);
     res.status(201).json({
       token,
       user: store.getAdminPublicUser(),
@@ -1031,6 +1314,7 @@ async function startServer() {
     }
     const provider = user.role === "provider" ? state.providers.find((p) => p.userId === user.id) : void 0;
     const token = store.createSession(user.id, user.role);
+    setSessionCookie(req, res, token);
     const notifications = state.notifications.filter((n) => n.userId === user.id);
     res.json({
       token,
@@ -1040,7 +1324,8 @@ async function startServer() {
     });
   });
   app.post("/api/auth/logout", (req, res) => {
-    store.revokeSession(extractBearerToken(req));
+    store.revokeSession(extractBearerToken(req) || extractSessionCookie(req));
+    clearSessionCookie(req, res);
     res.json({ ok: true });
   });
   app.get("/api/auth/me", (req, res) => {
@@ -1060,7 +1345,8 @@ async function startServer() {
       res.status(401).json({ error: "Silakan masuk terlebih dahulu untuk memperbarui akun." });
       return;
     }
-    const { name, email, phone, address, avatarUrl } = req.body ?? {};
+    const { username, name, email, phone, address, avatarUrl } = req.body ?? {};
+    const cleanUsername = typeof username === "string" ? username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "") : void 0;
     const cleanName = String(name ?? "").trim();
     const cleanEmail = String(email ?? "").trim().toLowerCase();
     const cleanPhone = String(phone ?? "").trim();
@@ -1089,6 +1375,15 @@ async function startServer() {
     const state = store.getState();
     const currentEmail = ctx.user.email.toLowerCase();
     const isEmailChanging = cleanEmail !== currentEmail;
+    if (cleanUsername) {
+      const duplicateUsername = state.users.find(
+        (u) => u.id !== ctx.user.id && u.username?.toLowerCase() === cleanUsername
+      );
+      if (duplicateUsername) {
+        res.status(409).json({ error: "Username tersebut sudah digunakan oleh akun lain." });
+        return;
+      }
+    }
     if (isEmailChanging) {
       const cooldown = canChangeEmail(ctx.user.emailUpdatedAt);
       if (!cooldown.allowed) {
@@ -1112,6 +1407,7 @@ async function startServer() {
     if (ctx.user.role === "admin") {
       const baseAdmin = store.getAdminPublicUser();
       state.adminProfile = {
+        username: cleanUsername || baseAdmin.username,
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone,
@@ -1123,6 +1419,9 @@ async function startServer() {
       if (isEmailChanging && state.adminCredential) {
         state.adminCredential.email = cleanEmail;
       }
+      if (cleanUsername && state.adminCredential) {
+        state.adminCredential.username = cleanUsername;
+      }
       store.save();
       res.json({ user: store.getAdminPublicUser() });
       return;
@@ -1133,6 +1432,9 @@ async function startServer() {
       return;
     }
     user.name = cleanName;
+    if (cleanUsername !== void 0) {
+      user.username = cleanUsername || void 0;
+    }
     user.phone = cleanPhone;
     user.address = cleanAddress;
     if (typeof avatarUrl === "string") {
@@ -1157,20 +1459,19 @@ async function startServer() {
     res.json({ user: store.toPublicUser(user), provider });
   });
   app.post("/api/auth/forgot-password/request", (req, res) => {
-    const { email } = req.body ?? {};
-    const normalizedEmail = String(email ?? "").trim().toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!normalizedEmail || !emailRegex.test(normalizedEmail)) {
-      res.status(400).json({ error: "Masukkan alamat email akun yang valid." });
+    const { identifier, email } = req.body ?? {};
+    const normalizedIdentifier = String(identifier ?? email ?? "").trim().toLowerCase();
+    if (!normalizedIdentifier) {
+      res.status(400).json({ error: "Masukkan email atau username akun Anda." });
       return;
     }
     const state = store.getState();
     const adminUser = store.getAdminPublicUser();
-    const matchesAdmin = normalizedEmail === adminUser.email.toLowerCase() || !state.adminProfile?.email && !state.adminCredential?.email && normalizedEmail === "admin@homeexa.id";
+    const matchesAdmin = normalizedIdentifier === adminUser.email.toLowerCase() || adminUser.username && normalizedIdentifier === adminUser.username.toLowerCase() || !state.adminProfile?.email && !state.adminCredential?.email && (normalizedIdentifier === "admin@homeexa.id" || normalizedIdentifier === "admin");
     let targetType = "user";
     let userId = "";
     let role = "customer";
-    let resolvedEmail = normalizedEmail;
+    let resolvedEmail = normalizedIdentifier;
     if (matchesAdmin) {
       const envAdminPass = process.env.ADMIN_PASSCODE?.trim();
       if (!state.adminCredential && !(envAdminPass && envAdminPass.length > 0)) {
@@ -1184,9 +1485,11 @@ async function startServer() {
       role = "admin";
       resolvedEmail = adminUser.email.toLowerCase();
     } else {
-      const user = state.users.find((u) => u.email.toLowerCase() === normalizedEmail);
+      const user = state.users.find(
+        (u) => u.email.toLowerCase() === normalizedIdentifier || u.username && u.username.toLowerCase() === normalizedIdentifier
+      );
       if (!user) {
-        res.status(404).json({ error: "Email akun tidak ditemukan di sistem HomeExa." });
+        res.status(404).json({ error: "Email atau username akun tidak ditemukan di sistem HomeExa." });
         return;
       }
       if (user.role === "customer" && user.customerStatus === "suspended") {
@@ -1344,8 +1647,9 @@ async function startServer() {
     provider.bio = String(bio || provider.bio).trim();
     provider.documentName = String(documentName).trim();
     provider.documentType = String(documentType || provider.documentType);
-    if (typeof documentPreview === "string" && (documentPreview.startsWith("data:image/") || documentPreview.startsWith("data:application/pdf"))) {
-      provider.documentPreview = documentPreview.slice(0, 4e5);
+    const safeRevisionPreview = sanitizeDocumentPreview(documentPreview);
+    if (safeRevisionPreview) {
+      provider.documentPreview = safeRevisionPreview;
     }
     provider.verificationStatus = "pending_verification";
     provider.rejectionReason = void 0;
@@ -1568,7 +1872,7 @@ async function startServer() {
       res.status(403).json({ error: "Akses khusus Customer." });
       return;
     }
-    const { rating, comment } = req.body ?? {};
+    const { rating, comment, photoUrl } = req.body ?? {};
     const numRating = Number(rating);
     if (!Number.isFinite(numRating) || numRating < 1 || numRating > 5) {
       res.status(400).json({ error: "Rating harus bernilai antara 1 hingga 5." });
@@ -1586,17 +1890,43 @@ async function startServer() {
       res.status(400).json({ error: "Penilaian hanya dapat diberikan setelah layanan selesai." });
       return;
     }
+    if (order.ratingGiven) {
+      res.status(400).json({ error: "Pesanan ini sudah pernah diberi penilaian." });
+      return;
+    }
+    let safePhotoUrl;
+    if (typeof photoUrl === "string" && photoUrl.trim().length > 0) {
+      safePhotoUrl = sanitizeImageDataUrl(photoUrl);
+      if (!safePhotoUrl) {
+        res.status(400).json({
+          error: "Format foto dokumentasi ulasan tidak valid (gunakan PNG/JPG/WEBP/GIF maks. 1,5 MB)."
+        });
+        return;
+      }
+    }
     order.ratingGiven = numRating;
     order.reviewComment = String(comment || "Layanan sangat memuaskan.").trim();
+    if (safePhotoUrl) {
+      order.reviewPhotoUrl = safePhotoUrl;
+    }
     order.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
     const provider = state.providers.find((p) => p.id === order.providerId);
     if (provider) {
-      const totalScore = provider.rating * provider.reviewCount + numRating;
-      provider.reviewCount += 1;
+      const prevCount = Math.max(0, provider.reviewCount);
+      const totalScore = provider.rating * prevCount + numRating;
+      provider.reviewCount = prevCount + 1;
       provider.rating = Number((totalScore / provider.reviewCount).toFixed(1));
+      provider.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    }
+    const service = state.services.find((s) => s.id === order.serviceId);
+    if (service) {
+      const prevSrvCount = Math.max(0, service.reviewCount);
+      const totalSrvScore = service.rating * prevSrvCount + numRating;
+      service.reviewCount = prevSrvCount + 1;
+      service.rating = Number((totalSrvScore / service.reviewCount).toFixed(1));
     }
     store.save();
-    res.json({ order, provider });
+    res.json({ order, provider, service });
   });
   app.get("/api/provider/dashboard", (req, res) => {
     const ctx = getAuthenticatedContext(req);
@@ -1612,15 +1942,19 @@ async function startServer() {
     }
     const orders = state.orders.filter((o) => o.providerId === provider.id);
     const services = state.services.filter(
-      (s) => s.providerId === provider.id || s.categoryId === provider.categoryId
+      (s) => s.providerId === provider.id || !s.providerId && s.categoryId === provider.categoryId
     );
     const notifications = state.notifications.filter((n) => n.userId === ctx.user.id);
+    const chatCount = (state.providerChats ?? []).filter(
+      (m) => m.providerId === provider.id
+    ).length;
     res.json({
       provider,
       orders,
       services,
-      categories: state.categories,
-      notifications
+      categories: state.categories.filter((c) => c.active),
+      notifications,
+      chatCount
     });
   });
   app.put("/api/provider/profile", (req, res) => {
@@ -1636,6 +1970,7 @@ async function startServer() {
       return;
     }
     const { displayName, specialty, experienceYears, hourlyRate, serviceArea, bio, available } = req.body ?? {};
+    const prevArea = provider.serviceArea;
     if (displayName) provider.displayName = String(displayName).trim();
     if (specialty) provider.specialty = String(specialty).trim();
     if (experienceYears !== void 0) provider.experienceYears = Math.max(0, Number(experienceYears));
@@ -1644,6 +1979,13 @@ async function startServer() {
     if (bio) provider.bio = String(bio).trim();
     if (typeof available === "boolean") provider.available = available;
     provider.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    if (serviceArea && provider.serviceArea !== prevArea) {
+      for (const srv of state.services) {
+        if (srv.providerId === provider.id && (!srv.location || srv.location === prevArea)) {
+          srv.location = provider.serviceArea;
+        }
+      }
+    }
     store.save();
     res.json({ provider });
   });
@@ -1659,30 +2001,42 @@ async function startServer() {
       res.status(403).json({ error: "Akun penyedia jasa harus disetujui Admin sebelum menambah layanan." });
       return;
     }
-    const { name, categoryId, price, unit, durationHours, description } = req.body ?? {};
+    const { name, categoryId, price, unit, durationHours, description, location, image } = req.body ?? {};
     if (!name || !price || !description) {
       res.status(400).json({ error: "Nama layanan, tarif, dan deskripsi wajib diisi." });
       return;
     }
     const fallbackImageMap = {
-      "home-cleaning": "/src/assets/images/service_home_cleaning_1796803097534.jpg",
-      "ac-maintenance": "/src/assets/images/service_ac_maintenance_1796803097457.jpg",
-      "balcony-garden": "/src/assets/images/service_balcony_cleaning_1796803095807.jpg",
-      "ironing-laundry": "/src/assets/images/service_ironing_laundry_1796803097203.jpg"
+      "home-cleaning": "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
+      "ac-maintenance": "/assets/aistudio/gambar_2_8c3bc53d.jpeg",
+      "balcony-garden": "/assets/aistudio/gambar_6_ed9639c9.jpeg",
+      "ironing-laundry": "/assets/aistudio/gambar_3_e825938a.jpeg"
     };
     const chosenCat = String(categoryId || provider.categoryId);
+    const catExists = state.categories.some((c) => c.id === chosenCat && c.active);
+    if (!catExists) {
+      res.status(400).json({ error: "Kategori layanan yang dipilih tidak ditemukan." });
+      return;
+    }
+    const customImage = sanitizeImageDataUrl(image);
+    const resolvedLocation = String(location || provider.serviceArea || "").trim();
+    if (!resolvedLocation) {
+      res.status(400).json({ error: "Lokasi area layanan wajib dicantumkan." });
+      return;
+    }
     const service = {
       id: `srv-${crypto2.randomUUID().slice(0, 8)}`,
       categoryId: chosenCat,
       providerId: provider.id,
+      location: resolvedLocation,
       name: String(name).trim(),
       price: Math.max(25e3, Number(price)),
       unit: String(unit || "jam"),
       durationHours: Math.max(1, Number(durationHours) || 2),
-      rating: provider.rating,
+      rating: provider.rating || 5,
       reviewCount: 0,
       description: String(description).trim(),
-      image: fallbackImageMap[chosenCat] ?? "/src/assets/images/service_home_cleaning_1796803097534.jpg",
+      image: customImage ?? fallbackImageMap[chosenCat] ?? "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
       active: true,
       addOns: []
     };
@@ -1707,12 +2061,41 @@ async function startServer() {
       res.status(403).json({ error: "Anda tidak berhak mengubah layanan penyedia lain." });
       return;
     }
-    const { active, price, name } = req.body ?? {};
+    const { active, price, name, description, categoryId, location, unit, durationHours } = req.body ?? {};
     if (typeof active === "boolean") service.active = active;
     if (price !== void 0) service.price = Math.max(25e3, Number(price));
     if (name) service.name = String(name).trim();
+    if (description) service.description = String(description).trim();
+    if (categoryId) service.categoryId = String(categoryId);
+    if (location !== void 0 && String(location).trim()) {
+      service.location = String(location).trim();
+    }
+    if (unit) service.unit = String(unit).trim();
+    if (durationHours !== void 0) service.durationHours = Math.max(1, Number(durationHours));
     store.save();
     res.json({ service });
+  });
+  app.delete("/api/provider/services/:id", (req, res) => {
+    const ctx = getAuthenticatedContext(req);
+    if (!ctx || ctx.user.role !== "provider") {
+      res.status(403).json({ error: "Akses khusus Penyedia Jasa." });
+      return;
+    }
+    const state = store.getState();
+    const provider = state.providers.find((p) => p.userId === ctx.user.id);
+    const idx = state.services.findIndex((s) => s.id === req.params.id);
+    if (!provider || idx === -1) {
+      res.status(404).json({ error: "Layanan tidak ditemukan." });
+      return;
+    }
+    const service = state.services[idx];
+    if (service.providerId && service.providerId !== provider.id) {
+      res.status(403).json({ error: "Anda tidak berhak menghapus layanan penyedia lain." });
+      return;
+    }
+    state.services.splice(idx, 1);
+    store.save();
+    res.json({ ok: true, id: req.params.id });
   });
   app.patch("/api/provider/orders/:id", (req, res) => {
     const ctx = getAuthenticatedContext(req);
@@ -1737,7 +2120,7 @@ async function startServer() {
       res.status(404).json({ error: "Pesanan tidak ditemukan." });
       return;
     }
-    const { nextStatus, rejectionReason } = req.body ?? {};
+    const { nextStatus, rejectionReason, completionProofUrl, completionNote } = req.body ?? {};
     const targetStatus = nextStatus;
     if (!canTransitionOrderStatus(order.status, targetStatus)) {
       res.status(400).json({
@@ -1745,8 +2128,19 @@ async function startServer() {
       });
       return;
     }
+    let safeCompletionProof;
+    if (targetStatus === "completed") {
+      safeCompletionProof = sanitizeImageDataUrl(completionProofUrl);
+      if (!safeCompletionProof) {
+        res.status(400).json({
+          error: "Mohon unggah foto bukti dokumentasi hasil pekerjaan (PNG/JPG/WEBP maks. 1,5 MB) sebelum menyelesaikan layanan."
+        });
+        return;
+      }
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
     order.status = targetStatus;
-    order.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    order.updatedAt = now;
     if (targetStatus === "rejected_by_provider") {
       const reason = String(rejectionReason || "Jadwal penyedia penuh pada slot ini.").trim();
       order.rejectionReason = reason;
@@ -1759,7 +2153,7 @@ async function startServer() {
     } else if (targetStatus === "accepted") {
       store.addNotification(
         order.customerId,
-        "Pesanan Diterima",
+        "Pesanan Diterima Provider",
         `${provider.displayName} telah menerima pesanan ${order.id} dan siap hadir sesuai jadwal.`,
         "success"
       );
@@ -1771,10 +2165,29 @@ async function startServer() {
         "info"
       );
     } else if (targetStatus === "completed") {
+      order.completionProofUrl = safeCompletionProof;
+      order.completionNote = String(completionNote ?? "").trim() || `Pengerjaan ${order.serviceName} oleh ${provider.displayName} telah selesai.`;
+      order.completedAt = now;
+      const catName = state.categories.find((c) => c.id === order.categoryId)?.name ?? "Dokumentasi Layanan";
+      if (!Array.isArray(state.galleryItems)) {
+        state.galleryItems = [];
+      }
+      state.galleryItems.unshift({
+        id: `gal-doc-${order.id}-${Date.now()}`,
+        title: `${order.serviceName} \xB7 ${provider.displayName}`,
+        category: catName,
+        categoryId: order.categoryId,
+        caption: order.completionNote,
+        image: safeCompletionProof,
+        providerName: provider.displayName,
+        serviceName: order.serviceName,
+        createdAt: now,
+        isWorkDocumentation: true
+      });
       store.addNotification(
         order.customerId,
         "Layanan Selesai",
-        `Pesanan ${order.id} telah selesai. Silakan berikan penilaian untuk ${provider.displayName}.`,
+        `Pesanan ${order.id} telah selesai beserta dokumentasi hasil kerja. Silakan berikan penilaian untuk ${provider.displayName}.`,
         "success"
       );
     }
@@ -1795,13 +2208,18 @@ async function startServer() {
       state.providers,
       state.categories
     );
+    const providerChatCounts = {};
+    for (const msg of state.providerChats ?? []) {
+      providerChatCounts[msg.providerId] = (providerChatCounts[msg.providerId] ?? 0) + 1;
+    }
     res.json({
       customers,
       providers: state.providers,
       categories: state.categories,
       services: state.services,
       orders: state.orders,
-      report
+      report,
+      providerChatCounts
     });
   });
   app.patch("/api/admin/customers/:id", (req, res) => {
@@ -1913,6 +2331,87 @@ async function startServer() {
     }
     store.save();
     res.json({ provider });
+  });
+  app.get("/api/provider-chats/:providerId", (req, res) => {
+    const ctx = getAuthenticatedContext(req);
+    if (!ctx || ctx.user.role !== "admin" && ctx.user.role !== "provider") {
+      res.status(403).json({
+        error: "Pesan pribadi hanya dapat diakses oleh Admin dan Penyedia Jasa terkait."
+      });
+      return;
+    }
+    const state = store.getState();
+    const provider = state.providers.find((p) => p.id === req.params.providerId);
+    if (!provider) {
+      res.status(404).json({ error: "Profil penyedia jasa tidak ditemukan." });
+      return;
+    }
+    if (ctx.user.role === "provider" && provider.userId !== ctx.user.id) {
+      res.status(403).json({ error: "Anda tidak memiliki akses ke percakapan penyedia lain." });
+      return;
+    }
+    const messages = (state.providerChats ?? []).filter((m) => m.providerId === provider.id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    res.json({
+      provider: {
+        id: provider.id,
+        displayName: provider.displayName,
+        specialty: provider.specialty,
+        verificationStatus: provider.verificationStatus,
+        documentName: provider.documentName,
+        hourlyRate: provider.hourlyRate,
+        serviceArea: provider.serviceArea
+      },
+      messages
+    });
+  });
+  app.post("/api/provider-chats/:providerId", (req, res) => {
+    const ctx = getAuthenticatedContext(req);
+    if (!ctx || ctx.user.role !== "admin" && ctx.user.role !== "provider") {
+      res.status(403).json({
+        error: "Pesan pribadi hanya dapat diakses oleh Admin dan Penyedia Jasa terkait."
+      });
+      return;
+    }
+    const state = store.getState();
+    const provider = state.providers.find((p) => p.id === req.params.providerId);
+    if (!provider) {
+      res.status(404).json({ error: "Profil penyedia jasa tidak ditemukan." });
+      return;
+    }
+    if (ctx.user.role === "provider" && provider.userId !== ctx.user.id) {
+      res.status(403).json({ error: "Anda tidak memiliki akses ke percakapan penyedia lain." });
+      return;
+    }
+    const rawMessage = req.body?.message;
+    const validationErr = validateProviderChatMessage(rawMessage);
+    if (validationErr) {
+      res.status(400).json({ error: validationErr });
+      return;
+    }
+    if (!Array.isArray(state.providerChats)) {
+      state.providerChats = [];
+    }
+    const senderRole = ctx.user.role === "admin" ? "admin" : "provider";
+    const entry = {
+      id: `pchat-${crypto2.randomUUID().slice(0, 8)}`,
+      providerId: provider.id,
+      senderRole,
+      senderUserId: ctx.user.id,
+      senderName: senderRole === "admin" ? ctx.user.name : provider.displayName,
+      message: String(rawMessage).trim(),
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    state.providerChats.push(entry);
+    if (senderRole === "admin") {
+      store.addNotification(
+        provider.userId,
+        "Pesan Baru dari Admin HomeExa",
+        entry.message.slice(0, 120),
+        "info"
+      );
+    }
+    store.save();
+    res.status(201).json({ message: entry });
   });
   app.get("/api/maps/reverse-geocode", async (req, res) => {
     const coords = sanitizeLocationCoords({
@@ -2084,6 +2583,22 @@ Pelanggan: ${String(message).trim()}` : String(message).trim();
       });
     }
   }
+  app.use(
+    (err, _req, res, next) => {
+      const candidate = err;
+      if (candidate?.type === "entity.too.large" || candidate?.status === 413 || candidate?.statusCode === 413) {
+        res.status(413).json({
+          error: "Ukuran file atau data yang dikirim terlalu besar (maksimal 10 MB). Silakan unggah file yang lebih kecil."
+        });
+        return;
+      }
+      if (candidate?.type === "entity.parse.failed" || candidate?.status === 400 || candidate?.statusCode === 400) {
+        res.status(400).json({ error: "Format permintaan JSON tidak valid." });
+        return;
+      }
+      next(err);
+    }
+  );
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`${APP_CONFIG.brandName} server running on http://0.0.0.0:${PORT}`);
   });

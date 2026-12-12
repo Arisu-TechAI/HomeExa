@@ -51,12 +51,14 @@ export const APP_CONFIG = {
     {
       id: "srv-home-cleaning",
       categoryId: "home-cleaning",
+      providerId: "prov-regina",
+      location: "Jakarta Selatan & Pusat",
       name: "Signature Home Cleaning",
       price: 120000,
       unit: "jam",
       durationHours: 2,
       rating: 4.9,
-      reviewCount: 312,
+      reviewCount: 18,
       description:
         "Pembersihan menyeluruh ruang keluarga, kamar tidur, kaca jendela, dan sanitasi permukaan sentuh dengan peralatan ramah lingkungan.",
       image: "/assets/aistudio/Gambar_1_090f4dfa.jpeg",
@@ -69,12 +71,14 @@ export const APP_CONFIG = {
     {
       id: "srv-ac-maintenance",
       categoryId: "ac-maintenance",
+      providerId: "prov-bagas",
+      location: "Jabodetabek",
       name: "Precision AC Maintenance",
       price: 145000,
       unit: "unit",
       durationHours: 1,
       rating: 4.8,
-      reviewCount: 248,
+      reviewCount: 15,
       description:
         "Pencucian unit indoor dan outdoor bertekanan terukur, pengecekan tekanan refrigeran, dan sterilisasi filter udara.",
       image: "/assets/aistudio/gambar_2_8c3bc53d.jpeg",
@@ -86,12 +90,14 @@ export const APP_CONFIG = {
     {
       id: "srv-balcony-care",
       categoryId: "balcony-garden",
+      providerId: "prov-hendra",
+      location: "Jakarta Barat & Tangerang Selatan",
       name: "Balcony & Glass Detailing",
       price: 135000,
       unit: "jam",
       durationHours: 2,
       rating: 4.9,
-      reviewCount: 164,
+      reviewCount: 12,
       description:
         "Pembersihan kaca geser, lantai dek kayu atau keramik balkon, serta perapian area tanaman hias agar kembali asri.",
       image: "/assets/aistudio/gambar_6_ed9639c9.jpeg",
@@ -103,12 +109,14 @@ export const APP_CONFIG = {
     {
       id: "srv-ironing-folding",
       categoryId: "ironing-laundry",
+      providerId: "prov-tanya",
+      location: "Jakarta Pusat & Selatan",
       name: "Executive Ironing & Folding",
       price: 110000,
       unit: "jam",
       durationHours: 2,
       rating: 4.8,
-      reviewCount: 195,
+      reviewCount: 14,
       description:
         "Layanan setrika uap di rumah untuk kemeja kerja, linen, dan pakaian keluarga dengan teknik pelipatan standar hotel.",
       image: "/assets/aistudio/gambar_3_e825938a.jpeg",

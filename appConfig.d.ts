@@ -15,6 +15,8 @@ export interface ConfigAddOn {
 export interface ConfigProduct {
   id: string;
   categoryId: string;
+  providerId?: string;
+  location?: string;
   name: string;
   price: number;
   unit: string;

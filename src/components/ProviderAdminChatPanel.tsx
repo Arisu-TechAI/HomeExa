@@ -1,27 +1,15 @@
 import { Lock, MessageSquare, Send, ShieldCheck, UserCheck, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import type { ProviderAdminMessage, ProviderVerificationStatus } from "../types/marketplace";
+import type {
+  ProviderAdminMessage,
+  ProviderProfile,
+  ProviderVerificationStatus,
+} from "../types/marketplace";
 import { apiRequest } from "../utils/apiClient";
 import { formatIDR, validateProviderChatMessage } from "../utils/marketplaceRules";
 
-interface ChatProviderMeta {
-  id: string;
-  displayName: string;
-  specialty: string;
-  verificationStatus: ProviderVerificationStatus;
-  documentName: string;
-  hourlyRate: number;
-  serviceArea: string;
-}
-
-interface ProviderChatPayload {
-  provider: ChatProviderMeta;
-  messages: ProviderAdminMessage[];
-}
-
 interface ProviderAdminChatPanelProps {
-  authToken: string;
   providerId: string;
   viewerRole: "admin" | "provider";
   variant?: "modal" | "inline";
@@ -62,14 +50,13 @@ function formatMessageTime(iso: string) {
 }
 
 export function ProviderAdminChatPanel({
-  authToken,
   providerId,
   viewerRole,
   variant = "modal",
   onClose,
   onMessageSent,
 }: ProviderAdminChatPanelProps) {
-  const [providerMeta, setProviderMeta] = useState<ChatProviderMeta | null>(null);
+  const [providerMeta, setProviderMeta] = useState<ProviderProfile | null>(null);
   const [messages, setMessages] = useState<ProviderAdminMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
@@ -81,9 +68,10 @@ export function ProviderAdminChatPanel({
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
-        const res = await apiRequest<ProviderChatPayload>(`/api/provider-chats/${providerId}`, {
-          token: authToken,
-        });
+        const res = await apiRequest<{
+          provider: ProviderProfile;
+          messages: ProviderAdminMessage[];
+        }>(`/api/provider-chats/${providerId}`);
         setProviderMeta(res.provider);
         setMessages(res.messages);
         setError(null);
@@ -95,14 +83,14 @@ export function ProviderAdminChatPanel({
         if (!silent) setLoading(false);
       }
     },
-    [authToken, providerId],
+    [providerId],
   );
 
   useEffect(() => {
     void loadChat(false);
     const interval = window.setInterval(() => {
       void loadChat(true);
-    }, 3500);
+    }, 5000);
     return () => window.clearInterval(interval);
   }, [loadChat]);
 
@@ -116,16 +104,22 @@ export function ProviderAdminChatPanel({
       setError(validationErr);
       return;
     }
+    if (!providerMeta) {
+      setError("Data penyedia jasa belum termuat.");
+      return;
+    }
 
     setSending(true);
     setError(null);
     try {
       const res = await apiRequest<{ message: ProviderAdminMessage }>(
-        `/api/provider-chats/${providerId}`,
+        `/api/provider-chats/${providerMeta.id}`,
         {
           method: "POST",
-          token: authToken,
-          body: { message: draft },
+          body: {
+            message: draft,
+            senderRole: viewerRole,
+          },
         },
       );
       setMessages((prev) => [...prev, res.message]);

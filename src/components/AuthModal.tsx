@@ -6,11 +6,14 @@ import {
   EyeOff,
   FileText,
   KeyRound,
+  LogIn,
+  ShieldCheck,
   Upload,
+  UserPlus,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import type {
   OrderNotification,
   ProviderProfile,
@@ -21,68 +24,48 @@ import { apiRequest } from "../utils/apiClient";
 import { prepareDocumentUpload } from "../utils/fileUpload";
 
 export interface AuthSuccessPayload {
-  token: string;
+  token?: string;
   user: PublicUser;
   provider?: ProviderProfile;
-  notifications: OrderNotification[];
+  notifications?: OrderNotification[];
 }
 
 interface AuthModalProps {
   isOpen: boolean;
-  initialMode?: "login" | "register";
   categories: ServiceCategory[];
   authConfig: {
     hasEnvAdminPasscode: boolean;
     adminClaimed: boolean;
   };
   onClose: () => void;
-  onAuthSuccess: (payload: AuthSuccessPayload) => void;
+  onAuthSuccess: (payload: AuthSuccessPayload) => Promise<void> | void;
 }
 
 export function AuthModal({
   isOpen,
-  initialMode = "login",
   categories,
   authConfig,
   onClose,
   onAuthSuccess,
 }: AuthModalProps) {
-  const [mode, setMode] = useState<"login" | "register" | "admin-claim" | "forgot-password">(
-    initialMode,
-  );
-  const [registerRole, setRegisterRole] = useState<"customer" | "provider">("customer");
+  const [tab, setTab] = useState<"login" | "register" | "admin_claim" | "forgot">("login");
 
-  // Login state
-  const [loginEmail, setLoginEmail] = useState("");
+  // Login state (supports email or username)
+  const [identifier, setIdentifier] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [showLoginPassword, setShowLoginPassword] = useState(false);
-  const [showRegisterPassword, setShowRegisterPassword] = useState(false);
-  const [showResetNewPassword, setShowResetNewPassword] = useState(false);
-  const [showResetConfirmPassword, setShowResetConfirmPassword] = useState(false);
-  const [showClaimPassword, setShowClaimPassword] = useState(false);
 
-  // Forgot password state (Customer, Provider, Admin)
-  const [resetStep, setResetStep] = useState<"request" | "confirm">("request");
-  const [resetEmail, setResetEmail] = useState("");
-  const [resetCode, setResetCode] = useState("");
-  const [resetNewPassword, setResetNewPassword] = useState("");
-  const [resetConfirmPassword, setResetConfirmPassword] = useState("");
-  const [resetPreviewCode, setResetPreviewCode] = useState("");
-  const [resetMaskedEmail, setResetMaskedEmail] = useState("");
-  const [resetRole, setResetRole] = useState<"customer" | "provider" | "admin" | null>(null);
+  // Register state
+  const [role, setRole] = useState<"customer" | "provider">("customer");
+  const [regUsername, setRegUsername] = useState("");
+  const [regName, setRegName] = useState("");
+  const [regEmail, setRegEmail] = useState("");
+  const [regPhone, setRegPhone] = useState("");
+  const [regAddress, setRegAddress] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+  const [showRegPassword, setShowRegPassword] = useState(false);
 
-  // Admin claim state
-  const [claimEmail, setClaimEmail] = useState("admin@homeexa.id");
-  const [claimPassword, setClaimPassword] = useState("");
-
-  // Registration state
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
-  const [address, setAddress] = useState("");
-
-  // Provider extra fields (Flowchart 1 & 3)
+  // Provider extra fields
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "home-cleaning");
   const [specialty, setSpecialty] = useState("");
   const [experienceYears, setExperienceYears] = useState("2");
@@ -93,11 +76,54 @@ export function AuthModal({
   const [documentType, setDocumentType] = useState("");
   const [documentPreview, setDocumentPreview] = useState<string | undefined>(undefined);
 
+  // Admin first-run claim state
+  const [adminUsername, setAdminUsername] = useState("admin");
+  const [adminEmail, setAdminEmail] = useState("arizkysaputra229@gmail.com");
+  const [adminName, setAdminName] = useState("Administrator HomeExa");
+  const [adminPassword, setAdminPassword] = useState("");
+
+  // Forgot password state
+  const [forgotIdentifier, setForgotIdentifier] = useState("");
+  const [forgotEmailResolved, setForgotEmailResolved] = useState("");
+  const [forgotPreviewCode, setForgotPreviewCode] = useState<string | null>(null);
+  const [forgotCode, setForgotCode] = useState("");
+  const [forgotNewPassword, setForgotNewPassword] = useState("");
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState("");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
-  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    if (categories.length > 0 && !categories.some((c) => c.id === categoryId)) {
+      setCategoryId(categories[0].id);
+    }
+  }, [categories, categoryId]);
+
+  const showAdminClaimTab = !authConfig.hasEnvAdminPasscode && !authConfig.adminClaimed;
+
+  const handleLoginSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfoMsg(null);
+    setLoading(true);
+    try {
+      const payload = await apiRequest<AuthSuccessPayload>("/api/auth/login", {
+        method: "POST",
+        body: {
+          identifier: identifier.trim(),
+          password: loginPassword,
+        },
+      });
+      await onAuthSuccess(payload);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal masuk ke akun.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDocumentChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
@@ -107,174 +133,135 @@ export function AuthModal({
       setDocumentType(prepared.type);
       setDocumentPreview(prepared.preview);
     } catch (err) {
-      setDocumentName("");
-      setDocumentType("");
-      setDocumentPreview(undefined);
-      setError(err instanceof Error ? err.message : "Gagal memproses file dokumen.");
+      setError(err instanceof Error ? err.message : "Gagal membaca file dokumen.");
     }
   };
 
-  const handleLogin = async (e: FormEvent) => {
+  const handleRegisterSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    setSuccessMsg(null);
+    setInfoMsg(null);
     setLoading(true);
     try {
-      const payload = await apiRequest<AuthSuccessPayload>("/api/auth/login", {
-        method: "POST",
-        body: { email: loginEmail, password: loginPassword },
-      });
-      onAuthSuccess(payload);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal masuk ke akun.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRegister = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSuccessMsg(null);
-    setLoading(true);
-    try {
-      const res = await apiRequest<{ message: string; email: string }>("/api/auth/register", {
-        method: "POST",
-        body: {
-          role: registerRole,
-          name,
-          email,
-          phone,
-          password,
-          address,
-          categoryId: registerRole === "provider" ? categoryId : undefined,
-          specialty: registerRole === "provider" ? specialty : undefined,
-          experienceYears: registerRole === "provider" ? Number(experienceYears) : undefined,
-          hourlyRate: registerRole === "provider" ? Number(hourlyRate) : undefined,
-          serviceArea: registerRole === "provider" ? serviceArea : undefined,
-          bio: registerRole === "provider" ? bio : undefined,
-          documentName: registerRole === "provider" ? documentName : undefined,
-          documentType: registerRole === "provider" ? documentType : undefined,
-          documentPreview: registerRole === "provider" ? documentPreview : undefined,
+      const payload = await apiRequest<AuthSuccessPayload & { message?: string }>(
+        "/api/auth/register",
+        {
+          method: "POST",
+          body: {
+            role,
+            username: regUsername.trim(),
+            name: regName.trim(),
+            email: regEmail.trim(),
+            phone: regPhone.trim(),
+            address: regAddress.trim(),
+            password: regPassword,
+            ...(role === "provider"
+              ? {
+                  categoryId,
+                  specialty: specialty.trim(),
+                  experienceYears: Number(experienceYears),
+                  hourlyRate: Number(hourlyRate),
+                  serviceArea: serviceArea.trim(),
+                  bio: bio.trim(),
+                  documentName,
+                  documentType,
+                  documentPreview,
+                }
+              : {}),
+          },
         },
-      });
-      setSuccessMsg(res.message);
-      setLoginEmail(res.email);
-      setLoginPassword("");
-      setMode("login");
+      );
+      await onAuthSuccess(payload);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Registrasi gagal.");
+      setError(err instanceof Error ? err.message : "Gagal mendaftarkan akun.");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleAdminClaim = async (e: FormEvent) => {
+  const handleAdminClaimSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    setSuccessMsg(null);
+    setInfoMsg(null);
     setLoading(true);
     try {
       const payload = await apiRequest<AuthSuccessPayload>("/api/auth/admin-claim", {
         method: "POST",
-        body: { email: claimEmail, password: claimPassword },
+        body: {
+          username: adminUsername.trim(),
+          email: adminEmail.trim(),
+          name: adminName.trim(),
+          password: adminPassword,
+        },
       });
-      onAuthSuccess(payload);
+      await onAuthSuccess(payload);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengklaim akses Admin.");
+      setError(err instanceof Error ? err.message : "Gagal mengatur akun Admin.");
     } finally {
       setLoading(false);
     }
   };
 
-
-
-  const openForgotPassword = () => {
-    setError(null);
-    setSuccessMsg(null);
-    setResetStep("request");
-    setResetEmail(loginEmail.trim());
-    setResetCode("");
-    setResetNewPassword("");
-    setResetConfirmPassword("");
-    setResetPreviewCode("");
-    setResetMaskedEmail("");
-    setResetRole(null);
-    setMode("forgot-password");
-  };
-
-  const handleForgotPasswordRequest = async (e: FormEvent) => {
+  const handleRequestResetCode = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    setSuccessMsg(null);
+    setInfoMsg(null);
     setLoading(true);
     try {
       const res = await apiRequest<{
-        ok: boolean;
-        role: "customer" | "provider" | "admin";
         email: string;
         maskedEmail: string;
         previewCode: string;
         expiresInMinutes: number;
       }>("/api/auth/forgot-password/request", {
         method: "POST",
-        body: { email: resetEmail },
+        body: { identifier: forgotIdentifier.trim() },
       });
-      setResetEmail(res.email);
-      setResetMaskedEmail(res.maskedEmail);
-      setResetPreviewCode(res.previewCode);
-      setResetRole(res.role);
-      setResetStep("confirm");
+      setForgotEmailResolved(res.email);
+      setForgotPreviewCode(res.previewCode);
+      setInfoMsg(
+        `Kode verifikasi untuk ${res.maskedEmail} berlaku ${res.expiresInMinutes} menit.`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal meminta kode verifikasi reset password.");
+      setError(err instanceof Error ? err.message : "Gagal meminta kode verifikasi.");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleForgotPasswordReset = async (e: FormEvent) => {
+  const handleConfirmResetPassword = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    setSuccessMsg(null);
-    if (resetNewPassword !== resetConfirmPassword) {
-      setError("Konfirmasi password baru tidak cocok.");
-      return;
-    }
+    setInfoMsg(null);
     setLoading(true);
     try {
-      const res = await apiRequest<{
-        ok: boolean;
-        role: "customer" | "provider" | "admin";
-        email: string;
-        message: string;
-      }>("/api/auth/forgot-password/reset", {
-        method: "POST",
-        body: {
-          email: resetEmail,
-          code: resetCode,
-          newPassword: resetNewPassword,
-          confirmPassword: resetConfirmPassword,
+      const res = await apiRequest<{ message: string; email: string }>(
+        "/api/auth/forgot-password/reset",
+        {
+          method: "POST",
+          body: {
+            email: forgotEmailResolved,
+            code: forgotCode.trim(),
+            newPassword: forgotNewPassword,
+            confirmPassword: forgotConfirmPassword,
+          },
         },
-      });
-      setSuccessMsg(res.message);
-      setLoginEmail(res.email);
+      );
+      setIdentifier(res.email);
       setLoginPassword("");
-      setResetCode("");
-      setResetNewPassword("");
-      setResetConfirmPassword("");
-      setResetPreviewCode("");
-      setResetStep("request");
-      setMode("login");
+      setForgotEmailResolved("");
+      setForgotPreviewCode(null);
+      setForgotCode("");
+      setForgotNewPassword("");
+      setForgotConfirmPassword("");
+      setTab("login");
+      setInfoMsg(res.message);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengubah kata sandi.");
     } finally {
       setLoading(false);
     }
   };
-
-  const showAdminSetupTab = !authConfig.hasEnvAdminPasscode && !authConfig.adminClaimed;
-  const resetRoleLabel =
-    resetRole === "admin" ? "Admin" : resetRole === "provider" ? "Penyedia Jasa" : "Customer";
 
   return (
     <AnimatePresence>
@@ -284,8 +271,8 @@ export function AuthModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.22, ease: "easeOut" }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="auth-modal-title"
@@ -295,693 +282,602 @@ export function AuthModal({
         >
           <motion.div
             data-lenis-prevent
-            initial={{ opacity: 0, y: 20, scale: 0.96 }}
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 14, scale: 0.96 }}
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-[#fcfdff] p-6 shadow-2xl ring-1 ring-slate-200 sm:p-8"
+            exit={{ opacity: 0, y: 18, scale: 0.96 }}
+            transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+            className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-[#fcfdff] p-6 shadow-2xl ring-1 ring-slate-200 sm:rounded-3xl"
           >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-          <div>
-            <h2 id="auth-modal-title" className="text-xl font-bold text-slate-950">
-              {mode === "login"
-                ? "Masuk ke HomeExa"
-                : mode === "register"
-                  ? "Daftar Akun Baru"
-                  : mode === "forgot-password"
-                    ? "Atur Ulang Kata Sandi"
-                    : "Setup Awal Admin HomeExa"}
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              {mode === "login"
-                ? "Silakan masuk ke akun terdaftar Anda atau lakukan registrasi untuk membuat akun baru."
-                : mode === "register"
-                  ? "Lengkapi data diri untuk mengakses layanan sebagai Customer atau Penyedia Jasa."
-                  : mode === "forgot-password"
-                    ? "Ubah kata sandi untuk semua jenis akun: Customer, Penyedia Jasa, maupun Admin."
-                    : "Tetapkan kata sandi Admin pertama kali untuk mengakses konsol verifikasi dan laporan."}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup jendela autentikasi"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Mode Tabs */}
-        <div className="mt-5 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("login");
-              setError(null);
-            }}
-            className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-              mode === "login" || mode === "forgot-password"
-                ? "bg-white text-slate-950 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Masuk
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("register");
-              setError(null);
-            }}
-            className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-              mode === "register"
-                ? "bg-white text-slate-950 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Registrasi
-          </button>
-          {showAdminSetupTab && (
-            <button
-              type="button"
-              onClick={() => {
-                setMode("admin-claim");
-                setError(null);
-              }}
-              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                mode === "admin-claim"
-                  ? "bg-white text-slate-950 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Setup Admin
-            </button>
-          )}
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800"
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {successMsg && (
-          <div
-            role="status"
-            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900"
-          >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-            <span>{successMsg}</span>
-          </div>
-        )}
-
-        {mode === "login" && (
-          <div className="mt-5 space-y-6">
-            <form onSubmit={handleLogin} className="space-y-4">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
-                <label htmlFor="login-email" className="block text-xs font-semibold text-slate-700">
-                  Email Akun
-                </label>
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="nama@email.com"
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#00B4F0] focus:outline-none focus:ring-2 focus:ring-[#6cddff]/40"
-                />
-              </div>
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700">
-                    Kata Sandi
-                  </label>
-                  <button
-                    type="button"
-                    onClick={openForgotPassword}
-                    className="text-xs font-bold text-[#008AC4] transition-colors hover:text-slate-950 hover:underline"
-                  >
-                    Lupa Password?
-                  </button>
-                </div>
-                <div className="relative mt-1.5">
-                  <input
-                    id="login-password"
-                    type={showLoginPassword ? "text" : "password"}
-                    required
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="Masukkan kata sandi"
-                    className="w-full rounded-xl border border-slate-200 bg-white pr-11 pl-3.5 py-2.5 text-sm text-slate-900 focus:border-[#00B4F0] focus:outline-none focus:ring-2 focus:ring-[#6cddff]/40"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowLoginPassword((prev) => !prev)}
-                    aria-label={showLoginPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                    title={showLoginPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 transition-colors hover:text-slate-700"
-                  >
-                    {showLoginPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
+                <p className="text-xs font-bold tracking-wide text-[#008AC4]">
+                  Portal Akun HomeExa
+                </p>
+                <h2 id="auth-modal-title" className="text-xl font-extrabold text-slate-950">
+                  {tab === "login"
+                    ? "Masuk dengan Email atau Username"
+                    : tab === "register"
+                      ? "Daftar Akun HomeExa"
+                      : tab === "admin_claim"
+                        ? "Setup Akun Admin Pertama Kali"
+                        : "Atur Ulang Kata Sandi"}
+                </h2>
+                <p className="mt-1 text-xs text-slate-600">
+                  Sesi login disimpan aman pada HTTP-only cookie sehingga akun tetap masuk saat
+                  halaman dimuat ulang.
+                </p>
               </div>
               <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-xl bg-[#01c3ff] px-4 py-3 text-sm font-bold text-[#2e282b] transition-colors hover:bg-[#33d0ff] disabled:opacity-60"
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup portal autentikasi"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:text-slate-950"
               >
-                {loading ? "Memvalidasi..." : "Masuk ke Akun"}
+                <X className="h-4 w-4" />
               </button>
-            </form>
-          </div>
-        )}
+            </div>
 
-        {mode === "forgot-password" && (
-          <div className="mt-5 space-y-5">
-            <div className="flex items-center justify-between gap-2">
+            {/* Primary Mode Tabs */}
+            <div className="mt-4 flex flex-wrap gap-1.5 rounded-xl bg-slate-100 p-1">
               <button
                 type="button"
                 onClick={() => {
-                  setMode("login");
+                  setTab("login");
                   setError(null);
-                  setSuccessMsg(null);
+                  setInfoMsg(null);
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 transition-colors hover:text-slate-950"
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                  tab === "login"
+                    ? "bg-[#00B4F0] text-slate-950 shadow-xs"
+                    : "text-slate-600 hover:text-slate-950"
+                }`}
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Kembali ke Login</span>
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Masuk</span>
               </button>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#008AC4]">
-                <KeyRound className="h-3.5 w-3.5" />
-                Semua Jenis Akun
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("register");
+                  setError(null);
+                  setInfoMsg(null);
+                }}
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                  tab === "register"
+                    ? "bg-[#00B4F0] text-slate-950 shadow-xs"
+                    : "text-slate-600 hover:text-slate-950"
+                }`}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>Daftar Akun</span>
+              </button>
+              {showAdminClaimTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab("admin_claim");
+                    setError(null);
+                    setInfoMsg(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                    tab === "admin_claim"
+                      ? "bg-slate-950 text-[#6cddff] shadow-xs"
+                      : "text-slate-600 hover:text-slate-950"
+                  }`}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Setup Admin</span>
+                </button>
+              )}
             </div>
 
-            {resetStep === "request" ? (
-              <form onSubmit={handleForgotPasswordRequest} className="space-y-4">
-                <div className="rounded-2xl border border-[#6cddff]/60 bg-[#F2FBFF] p-3.5 text-xs leading-relaxed text-slate-700">
-                  Masukkan email akun <strong>Customer</strong>, <strong>Penyedia Jasa</strong>,
-                  atau <strong>Admin</strong> yang terdaftar untuk mendapatkan kode verifikasi 6
-                  digit penggantian kata sandi.
-                </div>
+            {error && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {infoMsg && (
+              <div className="mt-4 flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-800">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{infoMsg}</span>
+              </div>
+            )}
+
+            {tab === "login" && (
+              <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
                 <div>
-                  <label htmlFor="reset-email" className="block text-xs font-semibold text-slate-700">
-                    Email Akun Terdaftar
+                  <label className="text-xs font-bold text-slate-800">
+                    Email atau Username
                   </label>
                   <input
-                    id="reset-email"
-                    type="email"
+                    type="text"
                     required
-                    value={resetEmail}
-                    onChange={(e) => setResetEmail(e.target.value)}
-                    placeholder="nama@email.com"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#00B4F0] focus:outline-none focus:ring-2 focus:ring-[#6cddff]/40"
+                    autoComplete="username"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder="contoh: budi.santoso atau budi@email.com"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
                   />
                 </div>
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-800">Kata Sandi</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab("forgot");
+                        setForgotIdentifier(identifier);
+                        setError(null);
+                        setInfoMsg(null);
+                      }}
+                      className="text-[11px] font-bold text-[#008AC4] hover:underline"
+                    >
+                      Lupa password?
+                    </button>
+                  </div>
+                  <div className="relative mt-1">
+                    <input
+                      type={showLoginPassword ? "text" : "password"}
+                      required
+                      autoComplete="current-password"
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      placeholder="Masukkan kata sandi"
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-10 pl-3.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginPassword((prev) => !prev)}
+                      aria-label={showLoginPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
+                      className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    >
+                      {showLoginPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-xl bg-[#00b4f0] px-4 py-3 text-sm font-bold text-[#020618] transition-colors hover:bg-[#38C9FF] disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00B4F0] px-5 py-3 text-sm font-bold text-slate-950 shadow-xs transition-colors hover:bg-[#38C9FF] disabled:opacity-50"
                 >
-                  {loading ? "Mengirim Kode Verifikasi..." : "Kirim Kode Verifikasi"}
+                  <LogIn className="h-4 w-4" />
+                  <span>{loading ? "Memverifikasi..." : "Masuk ke Akun"}</span>
                 </button>
-              </form>
-            ) : (
-              <form onSubmit={handleForgotPasswordReset} className="space-y-4">
-                <div className="rounded-2xl border border-[#6cddff]/60 bg-[#F2FBFF] p-3.5 text-xs leading-relaxed text-slate-700">
-                  <p>
-                    Akun <strong>{resetRoleLabel}</strong> ({resetMaskedEmail}) terverifikasi.
-                    Kode verifikasi berlaku 10 menit dan hanya dapat digunakan satu kali.
-                  </p>
-                  {resetPreviewCode && (
-                    <p className="mt-2 rounded-xl border border-[#00B4F0]/30 bg-white px-3 py-2 text-xs text-slate-900">
-                      Mode pratinjau — gunakan kode verifikasi:{" "}
-                      <strong className="font-mono text-sm tracking-widest text-[#008AC4]">
-                        {resetPreviewCode}
-                      </strong>
-                    </p>
-                  )}
-                </div>
 
+                {showAdminClaimTab && (
+                  <div className="rounded-2xl border border-[#6cddff]/60 bg-[#F2FBFF] p-3.5 text-xs text-slate-700">
+                    <p className="font-bold text-slate-950">Belum mengatur akun Admin?</p>
+                    <p className="mt-0.5">
+                      Gunakan tab{" "}
+                      <button
+                        type="button"
+                        onClick={() => setTab("admin_claim")}
+                        className="font-bold text-[#008AC4] underline"
+                      >
+                        Setup Admin
+                      </button>{" "}
+                      untuk membuat username dan kata sandi Admin pertama kali.
+                    </p>
+                  </div>
+                )}
+              </form>
+            )}
+
+            {tab === "register" && (
+              <form onSubmit={handleRegisterSubmit} className="mt-5 space-y-4">
                 <div>
-                  <label htmlFor="reset-code" className="block text-xs font-semibold text-slate-700">
-                    Kode Verifikasi 6 Digit
-                  </label>
-                  <input
-                    id="reset-code"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    required
-                    value={resetCode}
-                    onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ""))}
-                    placeholder="Masukkan 6 digit kode"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm tracking-widest text-slate-900 focus:border-[#00B4F0] focus:outline-none focus:ring-2 focus:ring-[#6cddff]/40"
-                  />
+                  <label className="text-xs font-bold text-slate-800">Daftar Sebagai</label>
+                  <div className="mt-1.5 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRole("customer")}
+                      className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                        role === "customer"
+                          ? "border-[#00B4F0] bg-[#E8F9FF] text-slate-950"
+                          : "border-slate-200 bg-white text-slate-600"
+                      }`}
+                    >
+                      Customer (Pemesanan)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRole("provider")}
+                      className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                        role === "provider"
+                          ? "border-[#00B4F0] bg-[#E8F9FF] text-slate-950"
+                          : "border-slate-200 bg-white text-slate-600"
+                      }`}
+                    >
+                      Penyedia Jasa (Mitra)
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label
-                      htmlFor="reset-new-password"
-                      className="block text-xs font-semibold text-slate-700"
-                    >
-                      Password Baru (Min. 6 karakter)
-                    </label>
-                    <div className="relative mt-1.5">
-                      <input
-                        id="reset-new-password"
-                        type={showResetNewPassword ? "text" : "password"}
-                        required
-                        minLength={6}
-                        value={resetNewPassword}
-                        onChange={(e) => setResetNewPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full rounded-xl border border-slate-200 bg-white pr-10 pl-3.5 py-2.5 text-sm text-slate-900 focus:border-[#00B4F0] focus:outline-none focus:ring-2 focus:ring-[#6cddff]/40"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowResetNewPassword((prev) => !prev)}
-                        aria-label={showResetNewPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                        className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 transition-colors hover:text-slate-700"
-                      >
-                        {showResetNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
+                    <label className="text-xs font-bold text-slate-800">Username</label>
+                    <input
+                      type="text"
+                      required
+                      value={regUsername}
+                      onChange={(e) => setRegUsername(e.target.value)}
+                      placeholder="misal: budi.santoso"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                    />
                   </div>
                   <div>
-                    <label
-                      htmlFor="reset-confirm-password"
-                      className="block text-xs font-semibold text-slate-700"
-                    >
-                      Konfirmasi Password Baru
-                    </label>
-                    <div className="relative mt-1.5">
-                      <input
-                        id="reset-confirm-password"
-                        type={showResetConfirmPassword ? "text" : "password"}
-                        required
-                        minLength={6}
-                        value={resetConfirmPassword}
-                        onChange={(e) => setResetConfirmPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full rounded-xl border border-slate-200 bg-white pr-10 pl-3.5 py-2.5 text-sm text-slate-900 focus:border-[#00B4F0] focus:outline-none focus:ring-2 focus:ring-[#6cddff]/40"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowResetConfirmPassword((prev) => !prev)}
-                        aria-label={showResetConfirmPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                        className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 transition-colors hover:text-slate-700"
-                      >
-                        {showResetConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
+                    <label className="text-xs font-bold text-slate-800">Nama Lengkap</label>
+                    <input
+                      type="text"
+                      required
+                      value={regName}
+                      onChange={(e) => setRegName(e.target.value)}
+                      placeholder="Nama sesuai identitas"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-800">Alamat Email</label>
+                    <input
+                      type="email"
+                      required
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      placeholder="nama@email.com"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-800">Nomor WhatsApp / HP</label>
+                    <input
+                      type="tel"
+                      required
+                      value={regPhone}
+                      onChange={(e) => setRegPhone(e.target.value)}
+                      placeholder="0812xxxxxxxx"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                    />
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="flex-1 rounded-xl bg-[#00b4f0] px-4 py-3 text-sm font-bold text-[#020618] transition-colors hover:bg-[#38C9FF] disabled:opacity-60"
-                  >
-                    {loading ? "Menyimpan Password..." : "Simpan Password Baru"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => {
-                      setResetStep("request");
-                      setResetCode("");
-                      setError(null);
-                    }}
-                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
-                  >
-                    Minta Ulang Kode
-                  </button>
+                <div>
+                  <label className="text-xs font-bold text-slate-800">Kata Sandi</label>
+                  <div className="relative mt-1">
+                    <input
+                      type={showRegPassword ? "text" : "password"}
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      placeholder="Minimal 6 karakter"
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-10 pl-3.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowRegPassword((prev) => !prev)}
+                      aria-label={showRegPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
+                      className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    >
+                      {showRegPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-800">Alamat Lengkap</label>
+                  <textarea
+                    required
+                    rows={2}
+                    value={regAddress}
+                    onChange={(e) => setRegAddress(e.target.value)}
+                    placeholder="Jalan, nomor rumah/apartemen, kecamatan, dan kota"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                  />
+                </div>
+
+                {role === "provider" && (
+                  <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                    <p className="text-xs font-bold text-slate-900">
+                      Informasi Keahlian & Verifikasi Penyedia Jasa
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="text-xs font-bold text-slate-700">Kategori Layanan</label>
+                        <select
+                          value={categoryId}
+                          onChange={(e) => setCategoryId(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
+                        >
+                          {categories.map((cat) => (
+                            <option key={cat.id} value={cat.id}>
+                              {cat.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-slate-700">Area Layanan / Lokasi</label>
+                        <input
+                          type="text"
+                          required
+                          value={serviceArea}
+                          onChange={(e) => setServiceArea(e.target.value)}
+                          placeholder="Jakarta Selatan & Pusat"
+                          className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-slate-700">Spesialisasi</label>
+                        <input
+                          type="text"
+                          required
+                          value={specialty}
+                          onChange={(e) => setSpecialty(e.target.value)}
+                          placeholder="Deep Cleaning / Teknisi AC"
+                          className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-xs font-bold text-slate-700">Pengalaman (Thn)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={50}
+                            required
+                            value={experienceYears}
+                            onChange={(e) => setExperienceYears(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-bold text-slate-700">Tarif/Jam (Rp)</label>
+                          <input
+                            type="number"
+                            min={25000}
+                            step={5000}
+                            required
+                            value={hourlyRate}
+                            onChange={(e) => setHourlyRate(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-slate-700">Bio Singkat</label>
+                      <textarea
+                        rows={2}
+                        value={bio}
+                        onChange={(e) => setBio(e.target.value)}
+                        placeholder="Pengalaman dan standar kerja Anda..."
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-slate-700">
+                        Dokumen KTP / Sertifikat Keahlian
+                      </label>
+                      <label className="mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#00B4F0] bg-white p-3 text-xs font-bold text-[#008AC4] hover:bg-[#F2FBFF]">
+                        <Upload className="h-4 w-4" />
+                        <span>
+                          {documentName ? documentName : "Unggah Foto / PDF Dokumen Pendukung"}
+                        </span>
+                        <input
+                          type="file"
+                          accept=".pdf,image/png,image/jpeg,image/webp"
+                          onChange={(e) => void handleDocumentChange(e)}
+                          className="sr-only"
+                        />
+                      </label>
+                      {documentName && (
+                        <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                          <FileText className="h-3.5 w-3.5" />
+                          Siap dikirim: {documentName}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading || (role === "provider" && !documentName)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00B4F0] px-5 py-3 text-sm font-bold text-slate-950 shadow-xs transition-colors hover:bg-[#38C9FF] disabled:opacity-50"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  <span>{loading ? "Menyimpan ke Database..." : "Buat Akun & Masuk"}</span>
+                </button>
               </form>
             )}
-          </div>
-        )}
 
-        {mode === "register" && (
-          <form onSubmit={handleRegister} className="mt-5 space-y-4">
-            {/* Account Type Selector (Flowchart 1: Pilih Jenis Akun) */}
-            <div>
-              <span className="block text-xs font-semibold text-slate-700">Pilih Jenis Akun</span>
-              <div className="mt-1.5 grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setRegisterRole("customer")}
-                  className={`rounded-xl border p-3 text-left transition-colors ${
-                    registerRole === "customer"
-                      ? "border-[#00B4F0] bg-[#ECF9FF] text-slate-950"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                  }`}
-                >
-                  <span className="block text-sm font-bold">Customer</span>
-                  <span className="block text-xs text-slate-500">Pesan layanan rumah</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRegisterRole("provider")}
-                  className={`rounded-xl border p-3 text-left transition-colors ${
-                    registerRole === "provider"
-                      ? "border-[#00B4F0] bg-[#ECF9FF] text-slate-950"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                  }`}
-                >
-                  <span className="block text-sm font-bold">Penyedia Jasa</span>
-                  <span className="block text-xs text-slate-500">Butuh verifikasi Admin</span>
-                </button>
-              </div>
-            </div>
+            {tab === "admin_claim" && showAdminClaimTab && (
+              <form onSubmit={handleAdminClaimSubmit} className="mt-5 space-y-4">
+                <div className="rounded-2xl border border-slate-200 bg-[#F2FBFF] p-3.5 text-xs text-slate-700">
+                  <p className="font-bold text-slate-950">Pengaturan Awal Akun Admin</p>
+                  <p className="mt-0.5">
+                    Tetapkan username, email, dan kata sandi Admin utama. Kredensial akan
+                    di-hash dengan bcrypt dan disimpan langsung ke tabel{" "}
+                    <span className="font-mono font-semibold">users</span> PostgreSQL.
+                  </p>
+                </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="reg-name" className="block text-xs font-semibold text-slate-700">
-                  Nama Lengkap
-                </label>
-                <input
-                  id="reg-name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Contoh: Budi Santoso"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="reg-phone" className="block text-xs font-semibold text-slate-700">
-                  Nomor WhatsApp / HP
-                </label>
-                <input
-                  id="reg-phone"
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0812xxxxxxxx"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
-                />
-              </div>
-            </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-bold text-slate-800">Username Admin</label>
+                    <input
+                      type="text"
+                      required
+                      value={adminUsername}
+                      onChange={(e) => setAdminUsername(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-800">Nama Tampilan</label>
+                    <input
+                      type="text"
+                      required
+                      value={adminName}
+                      onChange={(e) => setAdminName(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                    />
+                  </div>
+                </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="reg-email" className="block text-xs font-semibold text-slate-700">
-                  Alamat Email
-                </label>
-                <input
-                  id="reg-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="email@domain.com"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="reg-password" className="block text-xs font-semibold text-slate-700">
-                  Kata Sandi (Min. 6 karakter)
-                </label>
-                <div className="relative mt-1">
+                <div>
+                  <label className="text-xs font-bold text-slate-800">Email Admin</label>
                   <input
-                    id="reg-password"
-                    type={showRegisterPassword ? "text" : "password"}
+                    type="email"
+                    required
+                    value={adminEmail}
+                    onChange={(e) => setAdminEmail(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-800">Kata Sandi Admin</label>
+                  <input
+                    type="password"
                     required
                     minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full rounded-xl border border-slate-200 bg-white pr-10 pl-3.5 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowRegisterPassword((prev) => !prev)}
-                    aria-label={showRegisterPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 transition-colors hover:text-slate-700"
-                  >
-                    {showRegisterPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="reg-address" className="block text-xs font-semibold text-slate-700">
-                Alamat Lengkap
-              </label>
-              <input
-                id="reg-address"
-                type="text"
-                required
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Jl. Merdeka No. 10, Jakarta Selatan"
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
-              />
-            </div>
-
-            {/* Flowchart 3: Provider Additional Data & Supporting Document Upload */}
-            {registerRole === "provider" && (
-              <div className="space-y-3 rounded-2xl border border-[#6cddff]/60 bg-[#F2FBFF] p-4">
-                <p className="text-xs font-bold text-slate-800">
-                  Data Tambahan Penyedia Jasa & Dokumen Verifikasi
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="prov-cat"
-                      className="block text-xs font-semibold text-slate-700"
-                    >
-                      Kategori Keahlian
-                    </label>
-                    <select
-                      id="prov-cat"
-                      value={categoryId}
-                      onChange={(e) => setCategoryId(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
-                    >
-                      {categories.map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="prov-specialty"
-                      className="block text-xs font-semibold text-slate-700"
-                    >
-                      Spesialisasi Layanan
-                    </label>
-                    <input
-                      id="prov-specialty"
-                      type="text"
-                      required
-                      value={specialty}
-                      onChange={(e) => setSpecialty(e.target.value)}
-                      placeholder="Contoh: Teknisi AC Split & Inverter"
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label
-                      htmlFor="prov-exp"
-                      className="block text-xs font-semibold text-slate-700"
-                    >
-                      Pengalaman (Thn)
-                    </label>
-                    <input
-                      id="prov-exp"
-                      type="number"
-                      min={0}
-                      max={40}
-                      required
-                      value={experienceYears}
-                      onChange={(e) => setExperienceYears(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums focus:border-[#00B4F0] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="prov-rate"
-                      className="block text-xs font-semibold text-slate-700"
-                    >
-                      Tarif / Jam (Rp)
-                    </label>
-                    <input
-                      id="prov-rate"
-                      type="number"
-                      min={25000}
-                      step={5000}
-                      required
-                      value={hourlyRate}
-                      onChange={(e) => setHourlyRate(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums focus:border-[#00B4F0] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="prov-area"
-                      className="block text-xs font-semibold text-slate-700"
-                    >
-                      Area Layanan
-                    </label>
-                    <input
-                      id="prov-area"
-                      type="text"
-                      required
-                      value={serviceArea}
-                      onChange={(e) => setServiceArea(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="prov-bio" className="block text-xs font-semibold text-slate-700">
-                    Deskripsi Singkat Pengalaman
-                  </label>
-                  <textarea
-                    id="prov-bio"
-                    rows={2}
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                    placeholder="Ceritakan pengalaman kerja dan sertifikasi Anda..."
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#00B4F0] focus:outline-none"
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
                   />
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="prov-doc"
-                    className="block text-xs font-semibold text-slate-700"
-                  >
-                    Upload Dokumen Pendukung (KTP / Sertifikat Keahlian)
-                  </label>
-                  <label
-                    htmlFor="prov-doc"
-                    className="mt-1.5 flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-[#00B4F0] bg-white px-4 py-3 text-sm text-slate-700 transition-colors hover:bg-[#ECF9FF]"
-                  >
-                    <span className="flex items-center gap-2 truncate">
-                      {documentName ? (
-                        <>
-                          <FileText className="h-4 w-4 shrink-0 text-[#0099D6]" />
-                          <span className="truncate font-medium">{documentName}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Upload className="h-4 w-4 shrink-0 text-[#0099D6]" />
-                          <span>Pilih file JPG, PNG, atau PDF</span>
-                        </>
-                      )}
-                    </span>
-                    <span className="ml-2 shrink-0 text-xs font-bold text-[#0099D6]">Unggah</span>
-                    <input
-                      id="prov-doc"
-                      type="file"
-                      accept="image/*,.pdf"
-                      onChange={(e) => void handleFileChange(e)}
-                      className="sr-only"
-                    />
-                  </label>
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Format JPG, PNG, WEBP, atau PDF (maksimal 10 MB).
-                  </p>
-                </div>
-              </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-bold text-[#6cddff] transition-colors hover:bg-slate-800 disabled:opacity-50"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>{loading ? "Menyimpan Admin..." : "Simpan & Masuk sebagai Admin"}</span>
+                </button>
+              </form>
             )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-[#00B4F0] px-4 py-3 text-sm font-bold text-slate-950 transition-colors hover:bg-[#38C9FF] disabled:opacity-60"
-            >
-              {loading
-                ? "Mengirim Pendaftaran..."
-                : registerRole === "provider"
-                  ? "Kirim Pendaftaran untuk Verifikasi Admin"
-                  : "Buat Akun Customer"}
-            </button>
-          </form>
-        )}
-
-        {mode === "admin-claim" && showAdminSetupTab && (
-          <form onSubmit={handleAdminClaim} className="mt-5 space-y-4">
-            <div className="rounded-2xl border border-[#6cddff]/60 bg-[#F2FBFF] p-3.5 text-xs text-slate-700">
-              Mode pratinjau pertama kali: tentukan email dan kata sandi Admin untuk mengaktifkan
-              Dashboard Admin HomeExa (verifikasi penyedia, kelola kategori, pantau pesanan, dan
-              laporan).
-            </div>
-            <div>
-              <label htmlFor="claim-email" className="block text-xs font-semibold text-slate-700">
-                Email Admin
-              </label>
-              <input
-                id="claim-email"
-                type="email"
-                required
-                value={claimEmail}
-                onChange={(e) => setClaimEmail(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="claim-password"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Kata Sandi Admin Baru (Min. 6 karakter)
-              </label>
-              <div className="relative mt-1.5">
-                <input
-                  id="claim-password"
-                  type={showClaimPassword ? "text" : "password"}
-                  required
-                  minLength={6}
-                  value={claimPassword}
-                  onChange={(e) => setClaimPassword(e.target.value)}
-                  placeholder="Buat kata sandi Admin"
-                  className="w-full rounded-xl border border-slate-200 bg-white pr-10 pl-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
-                />
+            {tab === "forgot" && (
+              <div className="mt-5 space-y-4">
                 <button
                   type="button"
-                  onClick={() => setShowClaimPassword((prev) => !prev)}
-                  aria-label={showClaimPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 transition-colors hover:text-slate-700"
+                  onClick={() => {
+                    setTab("login");
+                    setError(null);
+                    setInfoMsg(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-950"
                 >
-                  {showClaimPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Kembali ke halaman Masuk
                 </button>
+
+                {!forgotEmailResolved ? (
+                  <form onSubmit={handleRequestResetCode} className="space-y-4">
+                    <div>
+                      <label className="text-xs font-bold text-slate-800">
+                        Email atau Username Terdaftar
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={forgotIdentifier}
+                        onChange={(e) => setForgotIdentifier(e.target.value)}
+                        placeholder="Masukkan email atau username"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00B4F0] px-5 py-3 text-sm font-bold text-slate-950 hover:bg-[#38C9FF] disabled:opacity-50"
+                    >
+                      <KeyRound className="h-4 w-4" />
+                      <span>{loading ? "Memproses..." : "Kirim Kode Verifikasi"}</span>
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleConfirmResetPassword} className="space-y-4">
+                    {forgotPreviewCode && (
+                      <div className="rounded-2xl border border-[#6cddff] bg-[#F2FBFF] p-3.5 text-xs text-slate-800">
+                        <p className="font-bold text-slate-950">Kode Verifikasi Pratinjau</p>
+                        <p className="mt-1 font-mono text-lg font-extrabold tracking-widest text-[#008AC4]">
+                          {forgotPreviewCode}
+                        </p>
+                      </div>
+                    )}
+                    <div>
+                      <label className="text-xs font-bold text-slate-800">
+                        Kode Verifikasi 6 Digit
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={forgotCode}
+                        onChange={(e) => setForgotCode(e.target.value)}
+                        placeholder="6 digit angka"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-800">Password Baru</label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={forgotNewPassword}
+                        onChange={(e) => setForgotNewPassword(e.target.value)}
+                        placeholder="Minimal 6 karakter"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-800">
+                        Konfirmasi Password Baru
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={forgotConfirmPassword}
+                        onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                        placeholder="Ulangi password baru"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#00B4F0] focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00B4F0] px-5 py-3 text-sm font-bold text-slate-950 hover:bg-[#38C9FF] disabled:opacity-50"
+                    >
+                      <KeyRound className="h-4 w-4" />
+                      <span>{loading ? "Menyimpan..." : "Simpan Password Baru"}</span>
+                    </button>
+                  </form>
+                )}
               </div>
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-[#01c3ff] px-4 py-3 text-sm font-bold text-[#2e282b] transition-colors hover:bg-[#33d0ff] disabled:opacity-60"
-            >
-              {loading ? "Menyimpan Akses Admin..." : "Aktifkan & Masuk sebagai Admin"}
-            </button>
-          </form>
-        )}
+            )}
           </motion.div>
         </motion.div>
       )}
