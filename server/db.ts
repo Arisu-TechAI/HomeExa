@@ -194,13 +194,57 @@ class DatabaseManager {
     if (!fs.existsSync(pgDir)) {
       fs.mkdirSync(pgDir, { recursive: true });
     }
-    this.pglite = new PGlite(pgDir);
-    await this.pglite.waitReady;
+    try {
+      this.pglite = new PGlite(pgDir);
+      await this.pglite.waitReady;
+    } catch (pgErr) {
+      const pidFile = path.join(pgDir, "postmaster.pid");
+      if (fs.existsSync(pidFile)) {
+        console.warn("[HomeExa DB] Removing stale postmaster.pid and retrying PGlite startup...");
+        try {
+          fs.unlinkSync(pidFile);
+        } catch {
+          // ignore unlink error and let retry report root cause if it persists
+        }
+        this.pglite = new PGlite(pgDir);
+        await this.pglite.waitReady;
+      } else {
+        throw pgErr;
+      }
+    }
     this.dialect = "postgres";
     this.externalConnected = false;
     this.mode = "PostgreSQL Lokal (.data/pgdata)";
     await this.ensureSchema();
     console.log("[HomeExa DB] Using local persistent PostgreSQL (.data/pgdata).");
+  }
+
+  async close(): Promise<void> {
+    if (this.pglite) {
+      try {
+        await this.pglite.close();
+      } catch (err) {
+        console.warn("[HomeExa DB] Error closing PGlite:", err);
+      }
+      this.pglite = null;
+    }
+    if (this.pgPool) {
+      try {
+        await this.pgPool.end();
+      } catch (err) {
+        console.warn("[HomeExa DB] Error closing PostgreSQL pool:", err);
+      }
+      this.pgPool = null;
+    }
+    if (this.mysqlPool) {
+      try {
+        await this.mysqlPool.end();
+      } catch (err) {
+        console.warn("[HomeExa DB] Error closing MySQL pool:", err);
+      }
+      this.mysqlPool = null;
+    }
+    this.initPromise = null;
   }
 
   private async ensureSchema(): Promise<void> {

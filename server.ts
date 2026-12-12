@@ -3,6 +3,7 @@ import crypto from "crypto";
 import "dotenv/config";
 import express from "express";
 import fs from "fs";
+import http from "http";
 import path from "path";
 import { fileURLToPath } from "url";
 import { APP_CONFIG } from "./appConfig.js";
@@ -34,8 +35,24 @@ import {
   validateRegistrationInput,
 } from "./src/utils/marketplaceRules.js";
 
+function readCliArg(flag: string): string | undefined {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === flag && args[i + 1] && !args[i + 1].startsWith("--")) {
+      return args[i + 1];
+    }
+    if (arg.startsWith(`${flag}=`)) {
+      return arg.slice(flag.length + 1);
+    }
+  }
+  return undefined;
+}
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT) || 3000;
+const cliPort = Number(readCliArg("--port"));
+const PORT = Number.isFinite(cliPort) && cliPort > 0 ? cliPort : Number(process.env.PORT) || 3000;
+const HOST = readCliArg("--host") || process.env.HOST || "0.0.0.0";
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 const SESSION_COOKIE_NAME = "homeexa_session";
 
@@ -2509,13 +2526,20 @@ ${catalogSummary}
     }),
   );
 
+  const httpServer = http.createServer(app);
+  let viteServer: { middlewares: express.RequestHandler; close: () => Promise<void> } | null = null;
+
   // Frontend serving: Vite middleware in development, static dist/ + SPA fallback in production
   if (!IS_PRODUCTION) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === "false" ? { server: httpServer } : false,
+      },
       appType: "spa",
     });
+    viteServer = vite;
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, "dist");
@@ -2567,12 +2591,42 @@ ${catalogSummary}
     },
   );
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`${APP_CONFIG.brandName} server running on http://0.0.0.0:${PORT}`);
+  let isShuttingDown = false;
+  const shutdown = async (signal: string) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`[HomeExa] Received ${signal}, shutting down cleanly...`);
+    try {
+      if (viteServer) {
+        await viteServer.close();
+      }
+      await new Promise<void>((resolve) => {
+        httpServer.close(() => resolve());
+        setTimeout(resolve, 2000).unref();
+      });
+      await db.close();
+    } catch (err) {
+      console.error("[HomeExa] Error during shutdown:", err);
+    } finally {
+      process.exit(0);
+    }
+  };
+
+  process.once("SIGINT", () => void shutdown("SIGINT"));
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+
+  httpServer.on("error", (err) => {
+    console.error(`[HomeExa] HTTP server error on ${HOST}:${PORT}:`, err);
+    void db.close().finally(() => process.exit(1));
+  });
+
+  httpServer.listen(PORT, HOST, () => {
+    console.log(`${APP_CONFIG.brandName} server running on http://${HOST}:${PORT}`);
   });
 }
 
-startServer().catch((err) => {
+startServer().catch(async (err) => {
   console.error("Failed to start server:", err);
+  await db.close().catch(() => undefined);
   process.exit(1);
 });
