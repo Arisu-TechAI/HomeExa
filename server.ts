@@ -93,7 +93,6 @@ function setSessionCookie(req: express.Request, res: express.Response, token: st
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     "Path=/",
     "HttpOnly",
-    `Max-Age=${30 * 24 * 60 * 60}`,
     isHttps ? "SameSite=None; Secure; Partitioned" : "SameSite=Lax",
   ];
   res.setHeader("Set-Cookie", attrs.join("; "));

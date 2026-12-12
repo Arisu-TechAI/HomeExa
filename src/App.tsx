@@ -192,33 +192,51 @@ export default function App() {
     }
   }, []);
 
+  const logoutOnUnloadSentRef = useRef(false);
+
   useEffect(() => {
     void loadBootstrap();
-    void (async () => {
-      try {
-        const me = await apiRequest<{
-          token?: string;
-          user: PublicUser;
-          provider?: ProviderProfile;
-          notifications?: OrderNotification[];
-        }>("/api/auth/me");
-        if (me?.user) {
-          if (me.token) {
-            setApiAuthToken(me.token);
-            setAuthToken(me.token);
-          }
-          setCurrentUser(me.user);
-          setCurrentProvider(me.provider ?? null);
-          setNotifications(me.notifications ?? []);
-          if (me.user.role === "customer") {
-            await loadCustomerOrders(me.token ?? null);
-          }
-        }
-      } catch {
-        // Not signed in yet
-      }
-    })();
-  }, [loadBootstrap, loadCustomerOrders]);
+    // Always start logged-out when the website is newly opened and clear any stale cookie
+    setApiAuthToken(null);
+    void fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+    }).catch(() => {});
+  }, [loadBootstrap]);
+
+  useEffect(() => {
+    if (!authToken) {
+      logoutOnUnloadSentRef.current = false;
+      return;
+    }
+
+    const triggerAutoLogout = () => {
+      if (logoutOnUnloadSentRef.current) return;
+      logoutOnUnloadSentRef.current = true;
+      setApiAuthToken(null);
+      void fetch("/api/auth/logout", {
+        method: "POST",
+        keepalive: true,
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+          Authorization: `Bearer ${authToken}`,
+        },
+      }).catch(() => {});
+    };
+
+    window.addEventListener("pagehide", triggerAutoLogout);
+    window.addEventListener("beforeunload", triggerAutoLogout);
+    return () => {
+      window.removeEventListener("pagehide", triggerAutoLogout);
+      window.removeEventListener("beforeunload", triggerAutoLogout);
+    };
+  }, [authToken]);
 
   const filteredServices = useMemo(
     () => filterServicesByCategoryAndQuery(services, selectedCategoryId, searchQuery),
@@ -246,6 +264,7 @@ export default function App() {
   }, [services]);
 
   const handleAuthSuccess = async (payload: AuthSuccessPayload) => {
+    logoutOnUnloadSentRef.current = false;
     const nextToken = payload.token ?? null;
     setApiAuthToken(nextToken);
     setAuthToken(nextToken);
