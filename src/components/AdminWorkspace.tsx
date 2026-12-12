@@ -2,12 +2,15 @@ import {
   BarChart3,
   CheckCircle2,
   ClipboardList,
+  Database,
   FileCheck2,
   FolderKanban,
+  History,
   Layers,
   MapPin,
   MessageSquare,
   RefreshCw,
+  Search,
   ShieldCheck,
   Star,
   Users,
@@ -16,12 +19,14 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type {
+  ActivityLogEntry,
   AdminReportSummary,
   BookingOrder,
   MarketplaceService,
   ProviderProfile,
   PublicUser,
   ServiceCategory,
+  StorageSummary,
 } from "../types/marketplace";
 import { apiRequest } from "../utils/apiClient";
 import {
@@ -31,6 +36,7 @@ import {
   type ProviderVerificationFilter,
 } from "../utils/marketplaceRules";
 import { ProviderAdminChatPanel } from "./ProviderAdminChatPanel";
+import { SecureDocumentPreview } from "./SecureDocumentPreview";
 
 interface AdminOverviewData {
   customers: PublicUser[];
@@ -40,6 +46,7 @@ interface AdminOverviewData {
   orders: BookingOrder[];
   report: AdminReportSummary;
   providerChatCounts: Record<string, number>;
+  storage?: StorageSummary;
 }
 
 interface AdminWorkspaceProps {
@@ -49,7 +56,7 @@ interface AdminWorkspaceProps {
 export function AdminWorkspace({ onMarketplaceMutated }: AdminWorkspaceProps) {
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [menu, setMenu] = useState<
-    "provider" | "customer" | "layanan" | "pesanan" | "laporan"
+    "provider" | "customer" | "layanan" | "pesanan" | "laporan" | "aktivitas"
   >("provider");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,12 +72,22 @@ export function AdminWorkspace({ onMarketplaceMutated }: AdminWorkspaceProps) {
   const [newCatName, setNewCatName] = useState("");
   const [newCatSummary, setNewCatSummary] = useState("");
 
+  // Activity logs state
+  const [activityLogs, setActivityLogs] = useState<ActivityLogEntry[]>([]);
+  const [activityStorage, setActivityStorage] = useState<StorageSummary | null>(null);
+  const [activityRoleFilter, setActivityRoleFilter] = useState<string>("all");
+  const [activityQuery, setActivityQuery] = useState<string>("");
+  const [loadingLogs, setLoadingLogs] = useState(false);
+
   const loadOverview = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const payload = await apiRequest<AdminOverviewData>("/api/admin/overview");
       setData(payload);
+      if (payload.storage) {
+        setActivityStorage(payload.storage);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memuat data Admin.");
     } finally {
@@ -78,9 +95,34 @@ export function AdminWorkspace({ onMarketplaceMutated }: AdminWorkspaceProps) {
     }
   }, []);
 
+  const loadActivityLogs = useCallback(async (roleFilter: string, query: string) => {
+    setLoadingLogs(true);
+    try {
+      const params = new URLSearchParams();
+      if (roleFilter !== "all") params.set("role", roleFilter);
+      if (query.trim()) params.set("q", query.trim());
+      params.set("limit", "150");
+      const res = await apiRequest<{ logs: ActivityLogEntry[]; storage: StorageSummary }>(
+        `/api/admin/activity-logs?${params.toString()}`,
+      );
+      setActivityLogs(res.logs);
+      setActivityStorage(res.storage);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memuat log aktivitas.");
+    } finally {
+      setLoadingLogs(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  useEffect(() => {
+    if (menu === "aktivitas") {
+      void loadActivityLogs(activityRoleFilter, activityQuery);
+    }
+  }, [menu, activityRoleFilter, activityQuery, loadActivityLogs]);
 
   const handleVerifyProvider = async (
     provider: ProviderProfile,
@@ -213,11 +255,16 @@ export function AdminWorkspace({ onMarketplaceMutated }: AdminWorkspaceProps) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => void loadOverview()}
-            disabled={loading}
+            onClick={() => {
+              void loadOverview();
+              if (menu === "aktivitas") {
+                void loadActivityLogs(activityRoleFilter, activityQuery);
+              }
+            }}
+            disabled={loading || loadingLogs}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-[#00B4F0] disabled:opacity-60"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading || loadingLogs ? "animate-spin" : ""}`} />
             Muat Ulang
           </button>
 
@@ -321,6 +368,26 @@ export function AdminWorkspace({ onMarketplaceMutated }: AdminWorkspaceProps) {
             <span className="relative z-10 inline-flex items-center gap-1.5">
               <BarChart3 className="h-3.5 w-3.5" />
               Laporan
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenu("aktivitas")}
+            className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all duration-300 ease-out active:scale-95 active:bg-[#6cddff]/80 active:text-slate-950 ${
+              menu === "aktivitas" ? "text-slate-950" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            {menu === "aktivitas" && (
+              <motion.span
+                layoutId="admin-tab-indicator"
+                transition={{ duration: 0.28, ease: "easeOut" }}
+                className="absolute inset-0 rounded-lg bg-[#6cddff] shadow-xs"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              <History className="h-3.5 w-3.5" />
+              Log Aktivitas
             </span>
           </button>
         </div>
@@ -739,6 +806,146 @@ export function AdminWorkspace({ onMarketplaceMutated }: AdminWorkspaceProps) {
         </div>
       )}
 
+      {/* Menu 6: Log Aktivitas & Status Penyimpanan Permanen */}
+      {menu === "aktivitas" && (
+        <div className="mt-6 space-y-5">
+          {activityStorage && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                  <Database className="h-3.5 w-3.5 text-[#008AC4]" />
+                  Mode Database Aktif
+                </span>
+                <p className="mt-1 text-sm font-bold text-slate-950">{activityStorage.mode}</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {activityStorage.externalConnected
+                    ? "Terhubung ke server database eksternal."
+                    : "Mode fallback lokal aktif (siap terhubung via DATABASE_URL)."}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <span className="text-xs font-semibold text-slate-500">
+                  File Terkompresi di Database
+                </span>
+                <p className="mt-1 text-lg font-extrabold text-slate-950 tabular-nums">
+                  {activityStorage.totalFiles} file
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                  {Math.round(activityStorage.totalStoredBytes / 1024)} KB tersimpan (dari{" "}
+                  {Math.round(activityStorage.totalOriginalBytes / 1024)} KB asli)
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <span className="text-xs font-semibold text-slate-500">
+                  Total Riwayat Audit Log
+                </span>
+                <p className="mt-1 text-lg font-extrabold text-slate-950 tabular-nums">
+                  {activityStorage.totalActivityLogs} aktivitas
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Semua mutasi akun, transaksi, chat, &amp; file tercatat otomatis.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "all", label: "Semua Peran" },
+                  { id: "customer", label: "Customer" },
+                  { id: "provider", label: "Penyedia Jasa" },
+                  { id: "admin", label: "Admin" },
+                  { id: "system", label: "Sistem" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setActivityRoleFilter(opt.id)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
+                    activityRoleFilter === opt.id
+                      ? "bg-[#00b4f0] text-[#020618]"
+                      : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#00B4F0]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={activityQuery}
+                onChange={(e) => setActivityQuery(e.target.value)}
+                placeholder="Cari aktor, ID pesanan, atau aksi..."
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3 pl-8 text-xs text-slate-900 focus:border-[#00B4F0] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {loadingLogs && activityLogs.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+              Memuat catatan aktivitas terbaru...
+            </div>
+          ) : activityLogs.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+              Belum ada catatan aktivitas yang sesuai filter.
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <ul className="divide-y divide-slate-100">
+                {activityLogs.map((log) => (
+                  <li
+                    key={log.id}
+                    className="flex flex-col justify-between gap-2 px-5 py-3.5 text-xs sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            log.actorRole === "admin"
+                              ? "bg-sky-100 text-sky-900"
+                              : log.actorRole === "provider"
+                                ? "bg-emerald-100 text-emerald-900"
+                                : log.actorRole === "customer"
+                                  ? "bg-amber-100 text-amber-900"
+                                  : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {log.actorRole}
+                        </span>
+                        <span className="font-mono text-[11px] font-bold text-[#008AC4]">
+                          {log.action}
+                        </span>
+                        <span className="font-semibold text-slate-900">{log.actorName}</span>
+                        <span className="text-slate-400">·</span>
+                        <span className="font-mono text-[11px] text-slate-500">
+                          {log.entityType}:{log.entityId}
+                        </span>
+                      </div>
+                      <p className="text-slate-700">{log.summary}</p>
+                    </div>
+                    <time className="shrink-0 text-[11px] font-medium text-slate-400 tabular-nums">
+                      {new Date(log.createdAt).toLocaleString("id-ID", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Document Inspector Modal for Admin Verification */}
       <AnimatePresence>
         {inspectedProvider && (
@@ -769,19 +976,12 @@ export function AdminWorkspace({ onMarketplaceMutated }: AdminWorkspaceProps) {
                 File: {inspectedProvider.documentName} ({inspectedProvider.documentType})
               </p>
               <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                {inspectedProvider.documentPreview &&
-                inspectedProvider.documentPreview.startsWith("data:image/") ? (
-                  <img
-                    src={inspectedProvider.documentPreview}
-                    alt={`Dokumen ${inspectedProvider.displayName}`}
-                    className="max-h-64 w-full rounded-xl object-contain"
-                  />
-                ) : (
-                  <div className="py-6 text-center text-xs text-slate-600">
-                    Dokumen pendukung terlampir ({inspectedProvider.documentName}). Data identitas
-                    dan keahlian siap diverifikasi.
-                  </div>
-                )}
+                <SecureDocumentPreview
+                  src={inspectedProvider.documentPreview}
+                  documentName={inspectedProvider.documentName}
+                  documentType={inspectedProvider.documentType}
+                  alt={`Dokumen ${inspectedProvider.displayName}`}
+                />
               </div>
               <div className="mt-5 flex flex-wrap justify-end gap-2">
                 <button

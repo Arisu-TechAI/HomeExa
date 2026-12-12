@@ -173,3 +173,27 @@ export interface ProviderAdminMessage {
   message: string;
   createdAt: string;
 }
+
+export interface ActivityLogEntry {
+  id: string;
+  actorUserId: string;
+  actorRole: UserRole | "system";
+  actorName: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  summary: string;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface StorageSummary {
+  dialect: "postgres" | "mysql";
+  mode: string;
+  externalConnected: boolean;
+  totalFiles: number;
+  totalOriginalBytes: number;
+  totalStoredBytes: number;
+  totalActivityLogs: number;
+}
+

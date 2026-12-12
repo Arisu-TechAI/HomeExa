@@ -228,12 +228,18 @@ test("validateProfileUpdateInput checks required profile fields and safe avatars
 
   assert.equal(isSafeAvatarUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg=="), true);
   assert.equal(isSafeAvatarUrl("/assets/aistudio/Gambar_1_090f4dfa.jpeg"), true);
+  assert.equal(isSafeAvatarUrl("/api/files/file-abc123def456"), true);
+  assert.equal(isSafeAvatarUrl("/api/files/../etc/passwd"), false);
   assert.equal(isSafeAvatarUrl("data:image/svg+xml;base64,PHN2Zz4="), false);
   assert.equal(isSafeAvatarUrl("javascript:alert(1)"), false);
 
   assert.equal(
     sanitizeDocumentPreview("data:application/pdf;base64,JVBERi0xLjQK"),
     "data:application/pdf;base64,JVBERi0xLjQK",
+  );
+  assert.equal(
+    sanitizeDocumentPreview("/api/files/file-doc987654"),
+    "/api/files/file-doc987654",
   );
   assert.equal(sanitizeDocumentPreview("data:text/html;base64,PHNjcmlwdD4="), undefined);
   assert.equal(sanitizeDocumentPreview("data:image/png;base64,AAAA", 10), undefined);

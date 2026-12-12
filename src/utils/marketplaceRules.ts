@@ -287,10 +287,17 @@ export function validateProfileUpdateInput(input: ProfileUpdateValidationInput):
   return errors;
 }
 
+export function isSafeStoredFileUrl(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  return /^\/api\/files\/[a-zA-Z0-9_-]+$/.test(trimmed);
+}
+
 export function isSafeAvatarUrl(value: string | undefined): boolean {
   if (!value || value.trim() === "") return true;
   const trimmed = value.trim();
   if (trimmed.length > 1_500_000) return false;
+  if (isSafeStoredFileUrl(trimmed)) return true;
   if (
     (trimmed.startsWith("/src/assets/images/") || trimmed.startsWith("/assets/aistudio/")) &&
     !trimmed.includes("..")
@@ -316,6 +323,7 @@ export function sanitizeDocumentPreview(
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > maxLength) return undefined;
+  if (isSafeStoredFileUrl(trimmed)) return trimmed;
   const isAllowedDataUrl =
     /^data:(?:image\/(?:png|jpeg|jpg|webp|gif)|application\/pdf);base64,[A-Za-z0-9+/=]+$/i.test(
       trimmed,

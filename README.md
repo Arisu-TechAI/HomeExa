@@ -5,14 +5,15 @@ Platform marketplace digital berbasis web (Mobile-First & Desktop Responsive) ya
 ## Arsitektur & File Utama
 
 - `appConfig.js`: Konfigurasi whitelabel terpusat (brand, tema, kontak, kategori, katalog layanan, galeri, FAQ, testimoni) yang dibaca oleh Frontend & Backend.
-- `server.ts`: Express.js API server, integrasi `@google/genai` (`/api/recommendation`), autentikasi berbasis sesi server-side, dan static/Vite middleware.
+- `server.ts`, `server/db.ts`, `server/repository.ts`, `server/mediaStore.ts`: Express.js API server, penyimpanan SQL permanen multi-dialek (PostgreSQL / MySQL eksternal via `DATABASE_URL` atau fallback lokal `.data/pgdata`), penyimpanan file terkompresi (`/api/files/:id`), sesi login persisten, audit log aktivitas, serta integrasi `@google/genai` (`/api/recommendation`).
 - `app.js`: Entry point produksi untuk cPanel Node.js Selector (mendeteksi `process.env.PORT` secara dinamis dan menyajikan `dist/` dengan SPA fallback).
-- `src/`: Aplikasi React + Tailwind CSS (Plus Jakarta Sans) dengan alur lengkap Customer, Provider, dan Admin sesuai flowchart.
+- `src/`: Aplikasi React + Tailwind CSS (Plus Jakarta Sans) dengan alur lengkap Customer, Provider, dan Admin (termasuk tab Log Aktivitas).
 
-## Pengujian Lokal
+## Pengujian Lokal & Koneksi Database Eksternal
 
 1. Salin `.env.example` menjadi `.env` dan isi `GEMINI_API_KEY` (opsional: `ADMIN_PASSCODE`).
-2. Pasang dependensi dan jalankan mode pengembangan:
+2. Untuk menghubungkan ke database eksternal di server sendiri (PostgreSQL atau MySQL/MariaDB), isi `DATABASE_URL` (contoh: `postgresql://user:pass@host:5432/homeexa` atau `mysql://user:pass@host:3306/homeexa`) atau variabel `DB_DIALECT`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`. Jika dikosongkan, sistem otomatis memakai PostgreSQL lokal di `.data/pgdata`.
+3. Pasang dependensi dan jalankan mode pengembangan:
    ```bash
    npm install
    npm run dev

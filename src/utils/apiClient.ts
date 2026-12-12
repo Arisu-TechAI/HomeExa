@@ -4,6 +4,10 @@ export function setApiAuthToken(token: string | null) {
   activeAuthToken = token;
 }
 
+export function getApiAuthToken(): string | null {
+  return activeAuthToken;
+}
+
 export async function apiRequest<T>(
   url: string,
   options: {
